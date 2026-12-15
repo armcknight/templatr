@@ -75,6 +75,11 @@ swift-cli-test:
 # written; that file is gitignored, so it would not count anyway. Each binary
 # is copied to a new file and moved over the old one, so that a running copy
 # is not killed by macOS when it is replaced.
+#
+# Before the component, each tool's own `make install` put the build in
+# ~/.local/bin, which comes before Homebrew's bin in PATH. That old build would
+# shadow this one and keep printing its old version, so it is removed when it
+# is found there. A binary of the same name anywhere else is only warned about.
 ## swift-cli-install: build the release binaries with the commit in the version, and copy them into SWIFT_CLI_INSTALL_DIR
 swift-cli-install: swift-cli-name swift-cli-version-file
 	@metadata="$$(git rev-parse --short HEAD)$$(test -z "$$(git status --porcelain)" || echo .dirty)"; \
@@ -87,10 +92,16 @@ swift-cli-install: swift-cli-name swift-cli-version-file
 	done
 	@first='$(SWIFT_CLI_INSTALL_DIR)/$(firstword $(SWIFT_CLI_BINARIES))'; \
 	echo "Installed $$("$$first" --version 2>/dev/null) at $(SWIFT_CLI_INSTALL_DIR): $(SWIFT_CLI_BINARIES)"; \
-	found="$$(command -v $(firstword $(SWIFT_CLI_BINARIES)))"; \
-	if [ -n "$$found" ] && [ "$$found" != "$$first" ]; then \
-		echo "warning: $(firstword $(SWIFT_CLI_BINARIES)) resolves to $$found in this shell. Put $(SWIFT_CLI_INSTALL_DIR) before it in PATH to run this build by name."; \
-	fi
+	for binary in $(SWIFT_CLI_BINARIES); do \
+		installed='$(SWIFT_CLI_INSTALL_DIR)'"/$$binary"; \
+		found="$$(command -v "$$binary")"; \
+		if [ -z "$$found" ] || [ "$$found" = "$$installed" ]; then continue; fi; \
+		if [ "$$found" = "$$HOME/.local/bin/$$binary" ]; then \
+			rm -f "$$found" && echo "Removed $$found, an older build that shadowed this one. Run hash -r, or rehash in fish, in open shells."; \
+		else \
+			echo "warning: $$binary resolves to $$found in this shell. Put $(SWIFT_CLI_INSTALL_DIR) before it in PATH to run this build by name."; \
+		fi; \
+	done
 
 # Removing the build from Homebrew's bin removes the cask's link too, so the
 # cask is installed again when it is there.

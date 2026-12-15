@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The supabase component's `project_ref` is made by its supabase-project step (`madeBy`), so bootstrap never asks for it: it finds the project, or makes one. This needs the `templatr` command release that reads `madeBy`.
 - The supabase component's supabase-project step makes the Supabase project with the CLI when it cannot see one named `project_name`, in the Supabase region nearest the Fly app's (`region`) and the account's only organization or `org_id`, with `SUPABASE_DB_PASSWORD` from the project's `.envrc` as the database password. It writes the reference ID to `supabase/.temp/project-ref`, where the Supabase CLI keeps it and from which `project_ref` is inferred, and prints it, so the owner can keep it, such as in a password manager. The printed ID needs the `templatr` command release that shows `TEMPLATR_NOTES`.
 
+### Changed
+
+- `swift-cli-install` removes a binary of the tool's name from `~/.local/bin` when it shadows the one just installed, since each tool's own `make install` put its builds there before the component, and such a build would keep printing its old version. A same-named binary anywhere else is still only warned about.
+
 ### Fixed
 
 - The github-repo component's merge-options step no longer fails after its fix: the fix, now `bin/set-merge-options`, waits until GitHub's API shows the new settings, which it can give late.
