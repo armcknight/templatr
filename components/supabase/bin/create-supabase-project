@@ -1,0 +1,69 @@
+#!/bin/sh
+# Usage: create-supabase-project <name> <region> [<org-id>]
+#
+# Makes the Supabase project <name> in <region>, unless the Supabase CLI can
+# already see a project with that name, and writes its reference ID to
+# .temp/project-ref in the current directory (supabase/), where `supabase link`
+# also writes it and where templatr infers the project_ref input from.
+#
+# The database password is SUPABASE_DB_PASSWORD from the environment, which the
+# project's .envrc exports; it is never printed. <org-id> is the Supabase
+# organization; empty, the only organization of the logged-in account.
+#
+# When it makes a project, it prints the project's reference ID to standard
+# error, and adds it to the file in TEMPLATR_NOTES, which bootstrap shows.
+
+name="$1"
+region="$2"
+org="$3"
+
+if [ -z "$name" ] || [ -z "$region" ]; then
+  echo "Usage: create-supabase-project <name> <region> [<org-id>]" >&2
+  exit 2
+fi
+
+# CLI 3 wraps lists in an object, such as {"projects": [...]}; older ones give
+# the array. Newer CLIs name the reference ID `ref`, older ones `id`.
+if ! projects=$(supabase projects list --output json 2>/dev/null); then
+  echo "The Supabase CLI could not list the projects. Run supabase login." >&2
+  exit 1
+fi
+ref=$(printf '%s' "$projects" | jq -r --arg name "$name" 'first((.projects? // .)[] | select(.name == $name) | .ref // .id) // empty')
+
+if [ -z "$ref" ]; then
+  if [ -z "$SUPABASE_DB_PASSWORD" ]; then
+    echo "Set SUPABASE_DB_PASSWORD, the new database's password, in the project's .envrc, then run this again." >&2
+    exit 1
+  fi
+  if [ -z "$org" ]; then
+    if ! orgs=$(supabase orgs list --output json 2>/dev/null); then
+      echo "The Supabase CLI could not list the organizations. Run supabase login." >&2
+      exit 1
+    fi
+    count=$(printf '%s' "$orgs" | jq '(.organizations? // .) | length')
+    if [ "$count" != 1 ]; then
+      echo "The account has $count Supabase organizations: set the supabase component's org_id input to one of them." >&2
+      exit 1
+    fi
+    org=$(printf '%s' "$orgs" | jq -r '(.organizations? // .)[0].id')
+  fi
+  # The CLI takes the password only as a flag, so it is in this process's
+  # arguments while the CLI runs.
+  if ! created=$(supabase projects create "$name" --org-id "$org" --region "$region" \
+    --db-password "$SUPABASE_DB_PASSWORD" --output json --yes </dev/null); then
+    echo "The Supabase CLI could not make the project $name." >&2
+    exit 1
+  fi
+  ref=$(printf '%s' "$created" | jq -r '(.project? // .) | .ref // .id // empty')
+  if [ -z "$ref" ]; then
+    echo "The Supabase CLI made the project $name, but gave no reference ID." >&2
+    exit 1
+  fi
+  # The owner may keep the reference ID elsewhere, such as in a password
+  # manager. Bootstrap shows the lines in TEMPLATR_NOTES under the fixed step.
+  note="Made the Supabase project $name in $region. Its reference ID is $ref."
+  echo "$note" >&2
+  if [ -n "$TEMPLATR_NOTES" ]; then printf '%s\n' "$note" >> "$TEMPLATR_NOTES"; fi
+fi
+
+mkdir -p .temp && printf '%s\n' "$ref" > .temp/project-ref

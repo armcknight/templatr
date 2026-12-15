@@ -85,6 +85,42 @@ import Testing
         #expect(steps(later).human.map(\.id) == [])
     }
 
+    /// GitHub's repository API can give the old settings for a short time
+    /// after a change. The fix waits until it gives the new ones, so the check
+    /// that bootstrap runs again after the fix passes.
+    @Test func mergeOptionsFixWaitsForGitHubToShowTheChange() async throws {
+        let log = bin.root.path
+        try bin.writeExecutable("gh", """
+            #!/bin/sh
+            echo "$*" >> "\(log)/gh.log"
+            case "$*" in
+              "auth status") exit 0 ;;
+              "repo view --json viewerPermission"*) echo ADMIN ;;
+              "repo view --json defaultBranchRef"*) echo main ;;
+              "api repos/{owner}/{repo}/rules/branches/main"*) \(freePlan) ;;
+              "api --method PATCH repos/{owner}/{repo} "*) touch "\(log)/patched" ;;
+              "api repos/{owner}/{repo} "*)
+                if [ ! -f "\(log)/patched" ]; then echo "merge commits are allowed"; exit 0; fi
+                reads=$(( $(cat "\(log)/reads" 2>/dev/null || echo 0) + 1 ))
+                echo "$reads" > "\(log)/reads"
+                if [ "$reads" -le 2 ]; then echo "merge commits are allowed"; fi ;;
+              *) echo "unexpected: $*" >&2; exit 1 ;;
+            esac
+            """)
+        var services = stubs.services()
+        let path = bin.root.path + ":" + (ProcessInfo.processInfo.environment["PATH"] ?? "/usr/bin:/bin")
+        services.runner = ProcessRunner(environment: ["PATH": path, "SET_MERGE_OPTIONS_DELAY": "0"])
+        let bootstrapper = Bootstrapper(templates: Templates(root: repositoryRoot, tag: "v1", tags: []), services: services)
+
+        let result = try await bootstrapper.bootstrap(
+            repository: project.root,
+            options: BootstrapOptions(answers: ["github-repo": ["private": "true"]], links: [], setSecret: setEverySecret)
+        )
+        #expect(steps(result.report).failed.map(\.id) == [])
+        #expect(result.fixedSteps.contains("github-repo/merge-options"))
+        #expect(calls.filter { $0.hasPrefix("api --method PATCH") }.count == 1)
+    }
+
     @Test func otherErrorsFromTheRulesAPIFail() async throws {
         try stubGitHub(rules: #"echo 'gh: Not Found (HTTP 404)' >&2; exit 1"#)
         let report = try await bootstrapper.check(repository: project.root)

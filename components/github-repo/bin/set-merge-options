@@ -1,0 +1,26 @@
+#!/bin/sh
+# Usage: set-merge-options
+#
+# Sets the merge options that check-merge-options checks on the GitHub
+# repository of the current directory, then waits until GitHub shows them.
+#
+# GitHub's repository API can give the old settings for a short time after a
+# change. Without the wait, the check that bootstrap runs again right after this
+# fix can read the old settings and report the step as failed, though the change
+# was made. SET_MERGE_OPTIONS_TRIES and SET_MERGE_OPTIONS_DELAY (in seconds)
+# change how long it waits: by default, 10 tries 1 second apart.
+
+gh api --method PATCH 'repos/{owner}/{repo}' \
+  -F allow_squash_merge=true -F allow_merge_commit=false -F allow_rebase_merge=false \
+  -f squash_merge_commit_title=PR_TITLE -F allow_update_branch=true -F delete_branch_on_merge=true \
+  >/dev/null || exit 1
+
+check="$(dirname "$0")/check-merge-options"
+tries=${SET_MERGE_OPTIONS_TRIES:-10}
+delay=${SET_MERGE_OPTIONS_DELAY:-1}
+while [ "$tries" -gt 1 ]; do
+  "$check" 2>/dev/null && exit 0
+  tries=$((tries - 1))
+  sleep "$delay"
+done
+"$check"

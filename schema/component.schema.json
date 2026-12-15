@@ -134,6 +134,10 @@
           "type": "array",
           "minItems": 1,
           "items": { "$ref": "#/$defs/inferRule" }
+        },
+        "madeBy": {
+          "description": "The id of the component's step whose fix makes what the input is inferred from, such as the project whose ID it is. The input is never asked for and not reported as missing; bootstrap infers it again after that step's fix works. Needs `infer`, and a step with a command fix.",
+          "$ref": "#/$defs/identifier"
         }
       }
     },

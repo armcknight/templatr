@@ -87,6 +87,26 @@ public struct Bootstrapper: Sendable {
         return resolution
     }
 
+    /// Infers `resolved`'s missing inputs again, from the files and commands as
+    /// they are now, and moves those it finds to its values. Returns their
+    /// names.
+    private func reinfer(_ resolved: inout ResolvedComponent, in repository: URL) -> Set<String> {
+        let files = ComponentFiles(
+            own: RepositoryFiles(root: resolved.component.root(in: repository), runner: services.runner),
+            repository: RepositoryFiles(root: repository, runner: services.runner)
+        )
+        let inferrer = Inferrer(
+            files: files, buildSettings: services.buildSettings, runner: services.runner,
+            placeholders: PlaceholderValues(inputs: [:], templates: templates.root, tag: resolved.tag)
+        )
+        let found = inferrer.infer(resolved.missing, known: resolved.values)
+        guard !found.isEmpty else { return [] }
+        resolved.values.merge(found) { first, _ in first }
+        resolved.inferred.merge(found) { first, _ in first }
+        resolved.missing.removeAll { found[$0.name] != nil }
+        return Set(found.keys)
+    }
+
     /// Records the components, copies their scaffolds, runs their steps' checks
     /// and fixes, sets missing secrets, and writes the README section and the
     /// CLAUDE.md imports. Returns what it did and what is left.
@@ -96,7 +116,7 @@ public struct Bootstrapper: Sendable {
         var result = BootstrapResult()
         var report = Report()
         start(&report, resolution)
-        let components = resolution.components
+        var components = resolution.components
 
         if components.isEmpty && !resolution.recorded {
             report.errors.append("No component matches this repository.")
@@ -104,10 +124,13 @@ public struct Bootstrapper: Sendable {
             return result
         }
 
-        let record = Record(components: Dictionary(components.map {
-            ($0.component.name, Record.Entry(tag: $0.tag, inputs: $0.values))
-        }) { first, _ in first })
-        try write(record.toml(), to: Record.fileName, in: repository, result: &result)
+        func writeRecord() throws {
+            let record = Record(components: Dictionary(components.map {
+                ($0.component.name, Record.Entry(tag: $0.tag, inputs: $0.values))
+            }) { first, _ in first })
+            try write(record.toml(), to: Record.fileName, in: repository, result: &result)
+        }
+        try writeRecord()
 
         let conflicts = scaffoldConflicts(components)
         for (path, names) in conflicts.sorted(by: { $0.key < $1.key }) {
@@ -118,13 +141,28 @@ public struct Bootstrapper: Sendable {
         for resolved in components {
             try copyScaffold(resolved, to: repository, skipping: Set(conflicts.keys), result: &result, report: &report)
         }
-        for resolved in components {
+        for index in components.indices {
             // A step runs in the component's directory, which the scaffold
             // makes unless an input that it needs is missing.
-            try FileManager.default.createDirectory(at: resolved.component.root(in: repository), withIntermediateDirectories: true)
-            let environment = localSecrets(of: resolved)
-            for step in resolved.steps {
-                run(step, of: resolved, in: repository, environment: environment, fixing: true, result: &result, report: &report)
+            try FileManager.default.createDirectory(
+                at: components[index].component.root(in: repository), withIntermediateDirectories: true
+            )
+            let environment = localSecrets(of: components[index])
+            var done: Set<String> = []
+            // A fix can make what an input is inferred from, such as the
+            // reference ID of the project it made. After each fixed step the
+            // missing inputs are inferred again, so the later steps, the
+            // secrets and the record have them in this run.
+            while let step = components[index].steps.first(where: { !done.contains($0.id) }) {
+                done.insert(step.id)
+                let fixed = result.fixedSteps.count
+                run(step, of: components[index], in: repository, environment: environment, fixing: true, result: &result, report: &report)
+                guard result.fixedSteps.count > fixed, !components[index].missing.isEmpty else { continue }
+                let found = reinfer(&components[index], in: repository)
+                guard !found.isEmpty else { continue }
+                let name = components[index].component.name
+                report.missingInputs.removeAll { $0.component == name && found.contains($0.name) }
+                try writeRecord()
             }
         }
         secrets(components, in: repository, setting: options.setSecret, result: &result, report: &report)
@@ -191,8 +229,10 @@ public struct Bootstrapper: Sendable {
         }
         report.newComponents = resolution.newComponents
         report.unknownComponents = resolution.unknownComponents
+        // An input that a step makes is not missing: the step makes it, or
+        // reports why it could not.
         report.missingInputs = resolution.components.flatMap { resolved in
-            resolved.missing.map {
+            resolved.missing.filter { $0.madeBy == nil }.map {
                 MissingInput(component: resolved.component.name, name: $0.name, description: $0.description, example: $0.example)
             }
         }
@@ -313,10 +353,21 @@ public struct Bootstrapper: Sendable {
         case .command:
             var output = checked.transcript
             if fixing, let fixCommand {
-                let fixed = shell(fixCommand.text, in: directory, environment: environment)
+                // A fix may write lines for the owner, such as the ID of what
+                // it made, to the file in TEMPLATR_NOTES. Its other output is
+                // not shown when it works.
+                let notesFile = FileManager.default.temporaryDirectory.appending(path: "templatr-notes-\(UUID().uuidString)")
+                defer { try? FileManager.default.removeItem(at: notesFile) }
+                let fixed = shell(
+                    fixCommand.text, in: directory,
+                    environment: environment.merging(["TEMPLATR_NOTES": notesFile.path]) { $1 }
+                )
+                let notes = ((try? String(contentsOf: notesFile, encoding: .utf8)) ?? "")
+                    .split(separator: "\n").map(String.init).filter { !$0.isEmpty }
                 let rechecked = shell(check.text, in: directory, environment: environment)
                 if rechecked.succeeded {
                     result.fixedSteps.append("\(name)/\(step.id)")
+                    if !notes.isEmpty { result.fixNotes["\(name)/\(step.id)"] = notes }
                     return
                 }
                 output = [fixed.transcript, rechecked.transcript].filter { !$0.isEmpty }.joined(separator: "\n")
@@ -534,7 +585,7 @@ public struct Bootstrapper: Sendable {
         if (try? String(contentsOf: url, encoding: .utf8)) == text { return }
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try text.write(to: url, atomically: true, encoding: .utf8)
-        result.changedFiles.append(path)
+        if !result.changedFiles.contains(path) { result.changedFiles.append(path) }
     }
 }
 
@@ -602,6 +653,10 @@ public struct BootstrapResult: Sendable {
     public var changedFiles: [String] = []
     /// Steps whose fix made their check pass, as `<component>/<id>`.
     public var fixedSteps: [String] = []
+    /// The lines that fixed steps' fixes wrote to the file in TEMPLATR_NOTES
+    /// for the owner, such as the ID of a project that a fix made, by
+    /// `<component>/<id>`.
+    public var fixNotes: [String: [String]] = [:]
     /// GitHub secrets set, by name.
     public var secretsSet: [String] = []
     /// Secrets generated and stored in the Keychain, by name.

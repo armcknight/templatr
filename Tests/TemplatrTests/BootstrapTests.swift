@@ -138,6 +138,60 @@ import Testing
         #expect(without.humanSteps.map(\.id).contains("local-secret"))
     }
 
+    /// A fix's lines in the TEMPLATR_NOTES file are kept for the owner, by
+    /// step; its other output is not.
+    @Test func aFixedStepKeepsTheNotesItsFixWrote() async throws {
+        let manifest = try #require(templates.read("components/demo/component.toml"))
+        let fix = #"fix = "mkdir -p config && touch config/{{inputs.app}}.conf""#
+        #expect(manifest.contains(fix))
+        try templates.write("components/demo/component.toml", manifest.replacingOccurrences(
+            of: fix,
+            with: #"fix = "echo noise && echo 'Made config for {{inputs.app}}.' >> \"$TEMPLATR_NOTES\" && mkdir -p config && touch config/{{inputs.app}}.conf""#
+        ))
+        let result = try await bootstrap(setSecret: setEverySecret)
+        #expect(result.fixedSteps == ["demo/configured"])
+        #expect(result.fixNotes == ["demo/configured": ["Made config for demo-api."]])
+    }
+
+    /// A fix can make what a missing input is inferred from, such as the ID of
+    /// a project it made. The same run infers the input, records it and runs
+    /// the later steps that need it. An input marked madeBy is never reported
+    /// as missing.
+    @Test func anInputThatAFixMakesIsUsedAndRecordedInTheSameRun() async throws {
+        try templates.write("components/demo/component.toml", demoManifest + """
+
+            [[inputs]]
+            name = "made_id"
+            description = "The ID of what the make step makes."
+            example = "id123"
+            infer = [{ from = "command", command = "cat made-id" }]
+            madeBy = "make"
+
+            [[steps]]
+            id = "make"
+            description = "Something with an ID is made."
+            check = "test -f made-id"
+            fix = "echo id123 > made-id"
+
+            [[steps]]
+            id = "use"
+            description = "Its ID is used."
+            check = "test -f used-{{inputs.made_id}}"
+            fix = "touch used-{{inputs.made_id}}"
+            """)
+        // Before the step makes it, the input is not reported as missing.
+        let before = try await bootstrapper(tags: ["v1"]).check(repository: project.root)
+        #expect(!before.missingInputs.contains { $0.name == "made_id" })
+
+        let result = try await bootstrap(setSecret: setEverySecret)
+        #expect(result.fixedSteps.contains("demo/make"))
+        #expect(result.fixedSteps.contains("demo/use"))
+        #expect(!result.report.missingInputs.contains { $0.name == "made_id" })
+        #expect(!result.report.blockedSteps.contains { $0.id == "use" })
+        #expect(project.read(".templatr.toml")?.contains("made_id = \"id123\"") == true)
+        #expect(result.changedFiles.filter { $0 == ".templatr.toml" }.count == 1)
+    }
+
     @Test func aSecretOrAStepWhoseConditionDoesNotHoldIsLeftOut() async throws {
         try templates.write("components/demo/component.toml", demoManifest + """
 

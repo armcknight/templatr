@@ -27,6 +27,29 @@ struct ValidatorTests {
         #expect(Validator(root: repositoryRoot, anchors: nil).problems() == [])
     }
 
+    @Test func anInputMadeByAStepWithACommandFixIsValid() throws {
+        try repository.editManifest(#"example = "demo-api""#, "example = \"demo-api\"\nmadeBy = \"app-exists\"")
+        #expect(repository.problems() == [])
+    }
+
+    @Test func anInputMadeByAStepNeedsThatStep() throws {
+        try repository.editManifest(#"example = "demo-api""#, "example = \"demo-api\"\nmadeBy = \"no-such-step\"")
+        expectProblem("input app madeBy: 'no-such-step' is not one of the component's steps")
+    }
+
+    @Test func anInputMadeByAStepNeedsACommandFix() throws {
+        try repository.editManifest(#"example = "demo-api""#, "example = \"demo-api\"\nmadeBy = \"domain\"")
+        expectProblem("input app madeBy: step 'domain' has a human fix")
+    }
+
+    @Test func anInputMadeByAStepNeedsInferRules() throws {
+        try repository.editManifest(
+            "example = \"demo-api\"\ninfer = [{ from = \"toml\", file = \"fly.toml\", key = \"app\" }]",
+            "example = \"demo-api\"\nmadeBy = \"app-exists\""
+        )
+        expectProblem("input app madeBy: an input made by a step needs infer rules")
+    }
+
     @Test func formatErrorNamesTheField() throws {
         try repository.editManifest(#"source = "keychain:demo.fly-token""#, #"source = "vault:demo""#)
         expectProblem("secrets/0/source")

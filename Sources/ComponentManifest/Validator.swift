@@ -118,6 +118,17 @@ public struct Validator: Sendable {
             }
         }
         for input in manifest.inputs {
+            if let step = input.madeBy {
+                let label = "\(`where`): input \(input.name) madeBy"
+                if input.infer == nil {
+                    problems.append("\(label): an input made by a step needs infer rules to find it after the step")
+                }
+                switch manifest.steps.first(where: { $0.id == step })?.fix {
+                case nil: problems.append("\(label): '\(step)' is not one of the component's steps")
+                case .human: problems.append("\(label): step '\(step)' has a human fix, which bootstrap does not run")
+                case .command: break
+                }
+            }
             for (index, rule) in (input.infer ?? []).enumerated() {
                 let label = "\(`where`): input \(input.name) infer[\(index)]"
                 if rule.root && manifest.directory == nil {

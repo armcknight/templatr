@@ -65,6 +65,9 @@ let mtgSupabaseInputs: [String: String?] = [
     "migration_style": "fluent",
     "product": "mtg-server",
     "fly_app": "mtg-server",
+    "project_name": "mtg-server",
+    "region": "us-west-1",
+    "org_id": "",
     "database_name": "mtg_collection",
     "pg_version": "17",
     "ca_cert_path": "deploy/supabase-root-2021-ca.crt",
@@ -99,6 +102,9 @@ let cliInputs: [String: String?] = [
     "migration_style": "cli",
     "product": "statustician",
     "fly_app": "statustician",
+    "project_name": "statustician",
+    "region": "us-west-1",
+    "org_id": "",
     "database_name": "postgres",
     "pg_version": "15",
     "ca_cert_path": "deploy/supabase-root-2021-ca.crt",
@@ -204,12 +210,46 @@ struct SupabaseTests {
         #expect(try supabase == nil)
     }
 
+    /// The project that the supabase-project step makes is named for the
+    /// project, as the base component records it, and its region is the one
+    /// nearest the Fly app's.
+    @Test func projectNameComesFromTheRecordAndRegionFromFly() throws {
+        try writeCLI()
+        try repository.write(".templatr.toml", """
+            [components.base]
+            tag = "v1"
+
+            [components.base.inputs]
+            project_name = "diffr"
+
+            [components.supabase]
+            tag = "v1"
+
+            """)
+        try repository.write("server/fly.toml", "app = \"diffr-armcknight\"\nprimary_region = \"fra\"\n")
+        let inputs = try #require(try supabase).inputs
+        #expect(inputs["project_name"] == "diffr")
+        #expect(inputs["region"] == "eu-central-1")
+    }
+
     @Test func linkedProjectRefComesFirst() throws {
         try writeCLI()
         try repository.write(
             "supabase/config.toml", cliConfigToml.replacingOccurrences(of: "\"statustician\"", with: "\"zyxwvutsrqponmlkjihg\"")
         )
         try repository.write(".envrc.example", supabaseEnvrcExample.replacingOccurrences(of: "abcdefghijklmnopqrst", with: "0123456789abcdefghij"))
+        #expect(try #require(try supabase).inputs["project_ref"] == "abcdefghijklmnopqrst")
+    }
+
+    /// The gitignore step ignores supabase/.temp/, and the file rules see only
+    /// the files that git does not ignore, so the linked reference ID is read
+    /// with a command.
+    @Test func linkedProjectRefIsFoundWhenGitIgnoresIt() throws {
+        try writeCLI()
+        try repository.write("supabase/.gitignore", ".temp/\n")
+        let initialized = try ProcessRunner().shell("git init --quiet", in: repository.root)
+        #expect(initialized.succeeded)
+        #expect(try ProcessRunner().shell("git check-ignore -q supabase/.temp/project-ref", in: repository.root).succeeded)
         #expect(try #require(try supabase).inputs["project_ref"] == "abcdefghijklmnopqrst")
     }
 

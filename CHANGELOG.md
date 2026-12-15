@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- An input can have `madeBy`, the id of the step whose fix makes its value. `templatr bootstrap` never asks for it, and neither command reports it as missing.
+- After a step's fix works, `templatr bootstrap` infers the component's missing inputs again, so an input that the fix made, such as the reference ID of a Supabase project, is recorded and used by the later steps in the same run.
+- `templatr bootstrap` gives each fix a file in `TEMPLATR_NOTES`, and prints the lines that the fix writes there under its "Fixed" line, such as the ID of a project that the fix made. A fix's other output is still not shown when it works.
+
 ## [2.2.0] 2026-11-17
 
 ### Added

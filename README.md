@@ -93,10 +93,12 @@ The `templatr` command has releases of its own, with three-part tags without the
 | [components/swift-cli/files/CHANGELOG.md](components/swift-cli/files/CHANGELOG.md) | template | swift-cli | A new tool's `CHANGELOG.md`, in Keep a Changelog form. |
 | [make/supabase.mk](make/supabase.mk) | make | supabase | The `supabase-db-init`, `supabase-db-reset`, `supabase-db-migrate`, `supabase-db-test-start`, `supabase-db-test-stop`, `supabase-db-status`, `supabase-status-diff` and `supabase-refresh-ca` targets, which `supabase/component.mk` runs as `make local-db <command>`, `make server status-diff` and `make server refresh-ca`. |
 | [components/supabase/bin/check-supabase-project](components/supabase/bin/check-supabase-project) | script | supabase | Checks that the Supabase CLI can see the project. |
+| [components/supabase/bin/create-supabase-project](components/supabase/bin/create-supabase-project) | script | supabase | Makes the Supabase project, unless the CLI can see one with its name, and writes its reference ID to `supabase/.temp/project-ref`. |
 | [components/supabase/bin/supabase-ca](components/supabase/bin/supabase-ca) | script | supabase | Downloads the database's root CA certificate and verifies the database's TLS certificate against it. |
 | [components/supabase/bin/db-snapshot](components/supabase/bin/db-snapshot) | script | supabase | Writes a database's tables, columns, row counts and applied migrations as JSON. |
 | [components/supabase/bin/db-snapshot-diff](components/supabase/bin/db-snapshot-diff) | script | supabase | Compares two snapshots, and exits 1 when the databases differ. |
 | [components/github-repo/bin/check-merge-options](components/github-repo/bin/check-merge-options) | script | github-repo | Checks that pull requests merge only by squashing, titled with the pull request's title, that GitHub offers to update their branches, and that it deletes them after a merge. |
+| [components/github-repo/bin/set-merge-options](components/github-repo/bin/set-merge-options) | script | github-repo | Sets the merge options that check-merge-options checks, then waits until GitHub's API shows them. |
 | [components/github-repo/bin/check-rulesets-available](components/github-repo/bin/check-rulesets-available) | script | github-repo | Checks that GitHub offers rulesets for the repository, which it does not for a private repository on the free plan. |
 | [components/github-repo/bin/check-default-branch-protection](components/github-repo/bin/check-default-branch-protection) | script | github-repo | Checks that a ruleset that the owner can bypass stops the default branch from being deleted or force-pushed, when GitHub offers rulesets for the repository. |
 | [components/github-repo/bin/protect-default-branch](components/github-repo/bin/protect-default-branch) | script | github-repo | Makes or updates the `Default branch` ruleset, which stops the default branch from being deleted or force-pushed, with a bypass for the repository's admins. |
@@ -190,6 +192,8 @@ any = [
 
 Values that differ for each project, such as the bundle ID or the team ID. Each has a `name`, a `description`, an `example`, an optional `default`, and `infer`: where to read the value in the repository, tried in order.
 
+An input whose value a step makes, such as the ID of a project that the step's fix makes, has `madeBy`: that step's id. It is never asked for and not reported as missing. When its infer rules find nothing, the step runs, and after its fix works, bootstrap infers the input again, records it, and runs the later steps that need it. The step must have a command fix, and the input `infer` rules.
+
 | `from` | Reads |
 | --- | --- |
 | `build-setting` | `key` from `xcodebuild -showBuildSettings` for the project's scheme, in the Release configuration when the project has one. With `separator`, the setting is a list separated by white space, such as `SUPPORTED_PLATFORMS`: `map` replaces each word, a value already in the list is dropped, and the values are joined with `separator`. |
@@ -209,6 +213,8 @@ Secrets, by name. Each has a `description`, a `source` — `keychain:<item>`, `1
 ### `steps`
 
 Ordered. Each has an `id`, a `description`, a `check` — a shell command, run in the component's `directory`, or at the repository root when it has none, that exits 0 when the step is done — and a `fix`: a shell command, or `{ human = { text = "…" } }`, which becomes a Needs human issue. `scope = "app"` marks a step done one time for each app. `when`, as for a secret, is the input value that the step applies for: with another value, it does not run and is not listed in the README.
+
+A fix's output is shown only when the step still fails after it. To tell the owner something when it works, such as the ID of what it made, a fix writes lines to the file named in `TEMPLATR_NOTES`: `templatr bootstrap` prints them under the step's "Fixed" line.
 
 The commands of the steps and `certificates` get the component's `local` secrets that are in the Keychain in their environment, by name, such as `ASC_KEY_ID`. A variable that the environment already has, such as one from `.envrc`, keeps its value.
 

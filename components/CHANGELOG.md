@@ -12,6 +12,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The supabase component's `project_ref` is made by its supabase-project step (`madeBy`), so bootstrap never asks for it: it finds the project, or makes one. This needs the `templatr` command release that reads `madeBy`.
+- The supabase component's supabase-project step makes the Supabase project with the CLI when it cannot see one named `project_name`, in the Supabase region nearest the Fly app's (`region`) and the account's only organization or `org_id`, with `SUPABASE_DB_PASSWORD` from the project's `.envrc` as the database password. It writes the reference ID to `supabase/.temp/project-ref`, where the Supabase CLI keeps it and from which `project_ref` is inferred, and prints it, so the owner can keep it, such as in a password manager. The printed ID needs the `templatr` command release that shows `TEMPLATR_NOTES`.
+
+### Fixed
+
+- The github-repo component's merge-options step no longer fails after its fix: the fix, now `bin/set-merge-options`, waits until GitHub's API shows the new settings, which it can give late.
+- The supabase component finds `project_ref` in `supabase/.temp/project-ref`, which `supabase link` writes. Its rule read the file as a regex rule, which sees only files that git does not ignore, and the component's gitignore step ignores `.temp/`; it now reads it with a command.
+- The supabase component's `check-supabase-project` reads the project list of Supabase CLI 3, which wraps it in an object.
+
 ## [v3.1.0] 2026-11-17
 
 ### Added

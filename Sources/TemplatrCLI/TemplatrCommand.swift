@@ -189,9 +189,12 @@ struct TemplatrCommand: AsyncParsableCommand {
                     }
                 }
             }
-            if !resolved.missing.isEmpty {
+            // An input that a step makes, such as a project's ID, is found
+            // after the step: it is never asked for.
+            let asked = resolved.missing.filter { $0.madeBy == nil }
+            if !asked.isEmpty {
                 print("\(name): inputs not found. Leave one empty to skip it for now.")
-                for input in resolved.missing {
+                for input in asked {
                     print("  \(input.name): \(input.description) For example: \(input.example)")
                     if let answer = ask("  \(input.name): "), !answer.isEmpty {
                         answers[name, default: [:]][input.name] = answer
@@ -212,7 +215,10 @@ struct TemplatrCommand: AsyncParsableCommand {
 
         for path in result.copiedFiles { print("Copied \(path)") }
         for path in result.changedFiles { print("Wrote \(path)") }
-        for step in result.fixedSteps { print("Fixed \(step)") }
+        for step in result.fixedSteps {
+            print("Fixed \(step)")
+            for note in result.fixNotes[step] ?? [] { print("  \(note)") }
+        }
         for name in result.secretsGenerated { print("Generated \(name) and stored it in the Keychain") }
         for name in result.secretsSet { print("Set the GitHub secret \(name)") }
         print(describe(result.report))

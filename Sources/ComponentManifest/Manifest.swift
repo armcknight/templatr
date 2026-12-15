@@ -247,19 +247,27 @@ public struct Input: Codable, Equatable, Sendable {
     /// Tried in order; the first value found is used. An input with no rules,
     /// or whose value is not found and has no default, is asked for one time.
     public var infer: [InferRule]?
+    /// The id of the component's step whose fix makes what the input is
+    /// inferred from, such as the project whose ID it is. Such an input is
+    /// never asked for, and is not reported as missing: bootstrap infers it
+    /// again after that step's fix works.
+    public var madeBy: String?
 
     enum CodingKeys: String, CodingKey, CaseIterable {
         case name, description, example
         case defaultValue = "default"
-        case infer
+        case infer, madeBy
     }
 
-    public init(name: String, description: String, example: String, defaultValue: String?, infer: [InferRule]?) {
+    public init(
+        name: String, description: String, example: String, defaultValue: String?, infer: [InferRule]?, madeBy: String? = nil
+    ) {
         self.name = name
         self.description = description
         self.example = example
         self.defaultValue = defaultValue
         self.infer = infer
+        self.madeBy = madeBy
     }
 
     public init(from decoder: Decoder) throws {
@@ -270,6 +278,7 @@ public struct Input: Codable, Equatable, Sendable {
         example = try container.text(.example)
         defaultValue = try container.decodeIfPresent(String.self, forKey: .defaultValue)
         infer = try container.someIfPresent(.infer, InferRule.self)
+        madeBy = try container.decodeIfPresent(String.self, forKey: .madeBy)
     }
 }
 

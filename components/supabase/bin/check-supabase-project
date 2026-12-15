@@ -1,15 +1,21 @@
 #!/bin/sh
-# Usage: check-supabase-project <project-ref>
+# Usage: check-supabase-project [<project-ref>]
 #
 # Exits 0 when the Supabase CLI, logged in with `supabase login` or with
 # SUPABASE_ACCESS_TOKEN in the environment, can see the project. It prints the
 # project's name and region.
+#
+# Without <project-ref>, it reads the reference ID from .temp/project-ref, which
+# `supabase link` and create-supabase-project write, in the current directory.
 
 ref="$1"
+if [ -z "$ref" ] && [ -s .temp/project-ref ]; then
+  ref=$(head -n 1 .temp/project-ref)
+fi
 
 if [ -z "$ref" ]; then
-  echo "Usage: check-supabase-project <project-ref>" >&2
-  exit 2
+  echo "No Supabase project is linked: supabase/.temp/project-ref is missing." >&2
+  exit 1
 fi
 
 if ! projects=$(supabase projects list --output json 2>/dev/null); then
@@ -17,8 +23,9 @@ if ! projects=$(supabase projects list --output json 2>/dev/null); then
   exit 1
 fi
 
-# Newer CLIs name the reference ID `ref`, older ones `id`.
-if ! project=$(printf '%s' "$projects" | jq -ce --arg ref "$ref" 'first(.[] | select(.ref == $ref or .id == $ref))'); then
+# CLI 3 wraps the list as {"projects": [...]}; older ones give the array. Newer
+# CLIs name the reference ID `ref`, older ones `id`.
+if ! project=$(printf '%s' "$projects" | jq -ce --arg ref "$ref" 'first((.projects? // .)[] | select(.ref == $ref or .id == $ref))'); then
   echo "The Supabase CLI cannot see the project $ref." >&2
   exit 1
 fi

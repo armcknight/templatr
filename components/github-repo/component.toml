@@ -41,7 +41,7 @@ fix = { human = { text = "Push the repository to GitHub, with a remote that poin
 id = "merge-options"
 description = "Pull requests merge only by squashing, with the pull request's title as the commit's title; GitHub offers to update a pull request's branch, and deletes the branch after a merge."
 check = "{{templates}}/components/github-repo/bin/check-merge-options"
-fix = "gh api --method PATCH 'repos/{owner}/{repo}' -F allow_squash_merge=true -F allow_merge_commit=false -F allow_rebase_merge=false -f squash_merge_commit_title=PR_TITLE -F allow_update_branch=true -F delete_branch_on_merge=true >/dev/null"
+fix = "{{templates}}/components/github-repo/bin/set-merge-options"
 
 # A private repository of an account on the free plan has no rulesets. Then
 # default-branch-protection passes without a ruleset, and this step asks a
@@ -65,6 +65,12 @@ kind = "script"
 path = "components/github-repo/bin/check-merge-options"
 version = "v1"
 description = "Checks that pull requests merge only by squashing, titled with the pull request's title, that branches can be updated, and that they are deleted after a merge."
+
+[[shared]]
+kind = "script"
+path = "components/github-repo/bin/set-merge-options"
+version = "v3"
+description = "Sets the merge options that check-merge-options checks, then waits until GitHub's API shows them."
 
 [[shared]]
 kind = "script"

@@ -25,18 +25,49 @@ any = [
 # The reference ID of the Supabase project: the subdomain of its API URL, and
 # part of its database hosts. The CLI's config.toml has a project_id, but that
 # is only the local stack's name unless it is a reference ID, so only a value
-# of that form is read. The root's .envrc.example has it in DATABASE_URL: the
+# of that form is read. .temp/project-ref is read with a command, not a regex
+# rule: the gitignore step ignores .temp/, and the rules that read files see
+# only those that git does not ignore. The root's .envrc.example has it in DATABASE_URL: the
 # pooler's user is postgres.<project_ref>, and the direct host is
 # db.<project_ref>.supabase.co.
 [[inputs]]
 name = "project_ref"
 description = "The Supabase project's reference ID, as in https://<project_ref>.supabase.co."
 example = "abcdefghijklmnopqrst"
+madeBy = "supabase-project"
 infer = [
-  { from = "regex", glob = ".temp/project-ref", pattern = "^([a-z0-9]{20})\\b" },
+  { from = "command", command = "grep -Exm1 '[a-z0-9]{20}' .temp/project-ref" },
   { from = "regex", glob = "config.toml", pattern = "(?m)^\\s*project_id\\s*=\\s*\"([a-z0-9]{20})\"" },
   { from = "regex", glob = ".envrc.example", pattern = "(?:postgres\\.|db\\.|https://)([a-z0-9]{20})\\b", root = true },
 ]
+
+# The name, region and organization of the project that the supabase-project
+# step makes when the CLI cannot see one with that name. The name is the base
+# component's project_name, else the Fly app's. The region is the Supabase
+# region nearest the Fly app's primary_region.
+[[inputs]]
+name = "project_name"
+description = "The Supabase project's name. The supabase-project step makes a project with this name when the Supabase CLI cannot see one."
+example = "mtg"
+infer = [
+  { from = "regex", glob = ".templatr.toml", pattern = "(?m)^project_name\\s*=\\s*\"([^\"]+)\"", root = true },
+  { from = "toml", file = "server/fly.toml", key = "app", root = true },
+]
+
+[[inputs]]
+name = "region"
+description = "The Supabase region that the supabase-project step makes the project in, nearest the Fly app's primary_region."
+example = "us-west-1"
+default = "us-east-1"
+infer = [
+  { from = "toml", file = "server/fly.toml", key = "primary_region", root = true, map = { sjc = "us-west-1", lax = "us-west-1", sea = "us-west-2", den = "us-west-2", ord = "us-east-2", dfw = "us-east-2", iad = "us-east-1", ewr = "us-east-1", bos = "us-east-1", yyz = "ca-central-1", gru = "sa-east-1", lhr = "eu-west-2", cdg = "eu-west-3", ams = "eu-central-1", fra = "eu-central-1", arn = "eu-north-1", bom = "ap-south-1", sin = "ap-southeast-1", syd = "ap-southeast-2", nrt = "ap-northeast-1", hkg = "ap-east-1" } },
+]
+
+[[inputs]]
+name = "org_id"
+description = "The Supabase organization that the supabase-project step makes the project in. Empty, the only organization of the logged-in account."
+example = "xqyfvvhxbyqfsinvsgss"
+default = ""
 
 # cli: SQL in supabase/migrations, which `supabase db push` applies before each
 # deploy. fluent: Fluent migrations in the server, which it applies when it
@@ -114,7 +145,7 @@ name = "DATABASE_URL"
 description = "The Supabase database's pooled connection string (session mode, port 5432) with ?sslmode=require. The server reads it as a Fly secret."
 source = "keychain:templatr.supabase.{{inputs.project_ref}}.database-url"
 scope = "local"
-human = { text = "Sign in to https://supabase.com/dashboard (with two-factor authentication) and make a project for {{inputs.fly_app}}, in the region nearest the Fly app's primary_region in fly.toml. Store its database password in the Keychain item templatr.supabase.{{inputs.project_ref}}.db-password. From Connect, copy the session pooler's connection string (port 5432), put the password in it, add ?sslmode=require, and store it in the Keychain item templatr.supabase.{{inputs.project_ref}}.database-url. Project settings that are not in supabase/config.toml, such as Auth providers, are the project's own Needs human steps.", twoFactor = true }
+human = { text = "The supabase-project step makes the Supabase project, with SUPABASE_DB_PASSWORD from the project's .envrc as its database password. Store that password in the Keychain item templatr.supabase.{{inputs.project_ref}}.db-password. From Connect, copy the session pooler's connection string (port 5432), put the password in it, add ?sslmode=require, and store it in the Keychain item templatr.supabase.{{inputs.project_ref}}.database-url. Project settings that are not in supabase/config.toml, such as Auth providers, are the project's own Needs human steps.", twoFactor = true }
 
 [[secrets]]
 name = "SUPABASE_DB_PASSWORD"
@@ -140,9 +171,9 @@ fix = "brew install supabase/tap/supabase postgresql@{{inputs.pg_version}} opens
 
 [[steps]]
 id = "supabase-project"
-description = "The Supabase project exists, and the Supabase CLI can see it."
-check = "{{templates}}/components/supabase/bin/check-supabase-project {{inputs.project_ref}}"
-fix = { human = { text = "Make the Supabase project as the DATABASE_URL secret says, then run `supabase login` on this Mac, so that the CLI can see the project {{inputs.project_ref}}." } }
+description = "The Supabase project exists, the Supabase CLI can see it, and supabase/.temp/project-ref has its reference ID. The fix makes the project when the CLI cannot see one named project_name, with SUPABASE_DB_PASSWORD from the environment as its database password; the CLI must be logged in with `supabase login`."
+check = "{{templates}}/components/supabase/bin/check-supabase-project"
+fix = "{{templates}}/components/supabase/bin/create-supabase-project {{inputs.project_name}} {{inputs.region}} {{inputs.org_id}}"
 
 [[steps]]
 id = "gitignore"
@@ -154,7 +185,7 @@ fix = "{ git check-ignore -q --no-index ../.envrc || printf '%s\\n' .envrc >> ..
 id = "envrc-example"
 description = "The root's .envrc.example names DATABASE_URL, which direnv exports from the real, ignored .envrc. The fix adds it to the file that is there, or makes the file, so that it works with any other component's lines."
 check = "grep -qs 'DATABASE_URL' ../.envrc.example"
-fix = '''grep -qs DATABASE_URL ../.envrc.example || { if [ -s ../.envrc.example ]; then printf '\n' >> ../.envrc.example; fi; printf '%s\n' '# The Supabase database'"'"'s pooled connection string (session mode, port 5432),' '# with ?sslmode=require. `make server status-diff` and `make server refresh-ca`' '# read it; the server reads it as a Fly secret. Copy this file to .envrc, which' '# git ignores, and fill in the value there; never commit it.' "# Keychain: templatr.supabase."{{inputs.project_ref}}".database-url" "export DATABASE_URL='postgres://postgres."{{inputs.project_ref}}":<password>@aws-0-<region>.pooler.supabase.com:5432/postgres?sslmode=require'" >> ../.envrc.example; }'''
+fix = '''grep -qs DATABASE_URL ../.envrc.example || { if [ -s ../.envrc.example ]; then printf '\n' >> ../.envrc.example; fi; printf '%s\n' '# The Supabase database'"'"'s pooled connection string (session mode, port 5432),' '# with ?sslmode=require. `make server status-diff` and `make server refresh-ca`' '# read it; the server reads it as a Fly secret. Copy this file to .envrc, which' '# git ignores, and fill in the value there; never commit it.' "# Keychain: templatr.supabase."{{inputs.project_ref}}".database-url" "export DATABASE_URL='postgres://postgres."{{inputs.project_ref}}":<password>@aws-0-<region>.pooler.supabase.com:5432/postgres?sslmode=require'" '# The database password, which templatr bootstrap makes the Supabase project with.' "export SUPABASE_DB_PASSWORD='<password>'" >> ../.envrc.example; }'''
 
 [[steps]]
 id = "make-fragment"
@@ -197,6 +228,12 @@ kind = "script"
 path = "components/supabase/bin/check-supabase-project"
 version = "v1"
 description = "Checks that the Supabase CLI can see the project."
+
+[[shared]]
+kind = "script"
+path = "components/supabase/bin/create-supabase-project"
+version = "v3"
+description = "Makes the Supabase project, unless the CLI can see one with its name, and writes its reference ID to supabase/.temp/project-ref."
 
 [[shared]]
 kind = "script"
