@@ -39,10 +39,8 @@ permissions:
 jobs:
   templates:
     if: startsWith(github.ref_name, 'v')
-    # The major-alias input and the notify step are on armcknight/workflows'
-    # main but in no release yet: 4.2.0, the newest, has neither. Pin @4 once a
-    # release has them.
-    uses: armcknight/workflows/.github/workflows/github-release.yml@b697717006f9e4f53626bf153bdc16b5f7450a84
+    # The major-alias input and the notify step need 4.3.0 or later.
+    uses: armcknight/workflows/.github/workflows/github-release.yml@4
     with:
       changelog: components/CHANGELOG.md
       major-alias: true
@@ -53,6 +51,7 @@ jobs:
 
   command:
     if: ${{ !startsWith(github.ref_name, 'v') }}
+    # The notify step needs 4.3.0 or later.
     uses: armcknight/workflows/.github/workflows/swiftpm-cask-release.yml@4
     # TAP_RELEASE_TOKEN, a fine-grained token with Contents read and write on
     # armcknight/homebrew-tools, the MATCH_* and NOTARY_* secrets for signing,
