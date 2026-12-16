@@ -20,6 +20,15 @@ SWIFT_CLI_DIR = cli
 NAMESPACES += cli
 TEMPLATES_FRAGMENTS += $(TEMPLATES_MAKE)/swift-cli.mk
 
+# This repository is the fragments' source. Its own fragment is copied from the
+# working tree's make/ in place of the download at TEMPLATES_TAG that every
+# other project gets, so a change to it is tried here before it is released.
+# make copies it again when make/swift-cli.mk is newer, and `make
+# templates-update` copies it again too.
+$(TEMPLATES_MAKE)/swift-cli.mk: make/swift-cli.mk
+	mkdir -p $(@D)
+	cp $< $@
+
 include $(TEMPLATES_MAKE)/swift-cli.mk
 
 .PHONY: cli-init cli-build cli-test cli-install cli-uninstall cli-patch cli-minor cli-major cli-deploy cli-deploy-beta
