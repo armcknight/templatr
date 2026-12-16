@@ -79,8 +79,10 @@ vapor-fly-deploy: vapor-fly-app $(VAPOR_FLY_DEPLOY_PREREQUISITES)
 	@mkdir -p $(VAPOR_FLY_LOG_DIR); set -o pipefail; \
 	SHA=$$(git rev-parse --short HEAD); \
 	{ \
-	  fly deploy $(VAPOR_FLY_DIR) --app $(VAPOR_FLY_APP) --build-arg GIT_SHA=$$SHA && \
-	  echo "Waiting for $(VAPOR_FLY_URL)$(VAPOR_FLY_HEALTH_PATH) to answer..." && \
+	  if ! fly deploy $(VAPOR_FLY_DIR) --app $(VAPOR_FLY_APP) --build-arg GIT_SHA=$$SHA; then \
+	    echo "fly deploy failed, so $$SHA was not deployed. See the output above." >&2; exit 1; \
+	  fi; \
+	  echo "Waiting for $(VAPOR_FLY_URL)$(VAPOR_FLY_HEALTH_PATH) to answer..."; \
 	  for i in $$(seq 1 40); do \
 	    if curl -fsS --max-time 10 "$(VAPOR_FLY_URL)$(VAPOR_FLY_HEALTH_PATH)" 2>/dev/null | grep -q "$$SHA"; then \
 	      echo "Deployed $$SHA, and the health check answers."; exit 0; \

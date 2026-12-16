@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `vapor-fly-deploy` says that `fly deploy` failed and nothing was deployed when it fails, not that the deploy finished and the health check did not answer.
+
 ### Added
 
 - `make init` in the root Makefile installs the tools: the root Brewfile's, then each component's through the target its `component.mk` adds to `INITS`. The base scaffold has the root Brewfile, with gh.
