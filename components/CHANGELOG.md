@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v3.2.0] 2026-12-15
+
 ### Added
 
 - The supabase component's `project_ref` is made by its supabase-project step (`madeBy`), so bootstrap never asks for it: it finds the project, or makes one. This needs the `templatr` command release that reads `madeBy`.
