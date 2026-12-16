@@ -238,7 +238,14 @@ struct SwiftCLITests {
         #expect(componentMk.contains("SWIFT_CLI_NAME = my-tool\n"))
         #expect(componentMk.contains("SWIFT_CLI_VERSION_FILE = Sources/my-tool/Version.swift\n"))
         #expect(componentMk.contains("SWIFT_CLI_DISTRIBUTION = github-release\n"))
+        #expect(componentMk.contains("INITS += cli-init\n"))
         #expect(project.read("cli/Brewfile")?.contains("armcknight/tools/tools") == true)
+        // The base scaffold: the root Makefile's init runs each INITS target
+        // after the root Brewfile, which has the repository's own tools.
+        let makefile = try #require(project.read("Makefile"))
+        #expect(makefile.contains("INITS :=\n"))
+        #expect(makefile.contains("\ninit:\n"))
+        #expect(project.read("Brewfile")?.contains("brew \"gh\"") == true)
         #expect(project.read("cli/README.md")?.hasPrefix("# my-tool\n") == true)
         #expect(project.read(".github/workflows/swift-cli-ci.yml")?.contains("swift-package-ci.yml@4") == true)
         #expect(project.read(".github/workflows/swift-cli-release.yml")?.contains("github-release.yml@4") == true)

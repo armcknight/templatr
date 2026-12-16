@@ -1,0 +1,6 @@
+# The tools the repository needs that are not one component's. `make init`
+# trusts the taps named here, installs this file, and then runs each
+# component's init, which installs its directory's Brewfile, such as
+# server/Brewfile. Add what the project as a whole shells out to.
+
+brew "gh" # the GitHub CLI: `templatr bootstrap` reads and sets the repository's secrets with it, and the github-repo component checks the repository's settings

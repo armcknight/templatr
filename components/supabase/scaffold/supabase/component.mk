@@ -4,12 +4,14 @@
 #
 # `make local-db <command>` runs local-db-<command>, such as `make local-db
 # reset`. `make server refresh-ca` and `make server status-diff` are with the
-# server's commands.
+# server's commands. `make local-db tools` installs the tools: `local-db init`
+# is the database.
 #
 # Nothing here writes to the remote database. In the cli style, the deploy
 # workflow applies the migrations; in the fluent style, the server does when it
 # starts.
 
+SUPABASE_DIR = supabase
 SUPABASE_MIGRATION_STYLE = {{inputs.migration_style}}
 SUPABASE_PRODUCT = {{inputs.product}}
 # The server's Swift package, which runs the Fluent migrations.
@@ -29,10 +31,14 @@ SUPABASE_DB_RESET_PREREQUISITES =
 
 NAMESPACES += local-db
 TEMPLATES_FRAGMENTS += $(TEMPLATES_MAKE)/supabase.mk
+INITS += local-db-tools
 
 include $(TEMPLATES_MAKE)/supabase.mk
 
-.PHONY: local-db-init local-db-reset local-db-migrate local-db-test-start local-db-test-stop local-db-status server-status-diff server-refresh-ca
+.PHONY: local-db-tools local-db-init local-db-reset local-db-migrate local-db-test-start local-db-test-stop local-db-status server-status-diff server-refresh-ca
+
+## local-db-tools: trust the tap and install supabase/Brewfile: the Supabase CLI, Postgres, OpenSSL 3 and jq
+local-db-tools: supabase-init
 
 ## local-db-init: make the local database and run the migrations
 local-db-init: supabase-db-init

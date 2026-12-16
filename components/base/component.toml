@@ -6,7 +6,12 @@ description = "The project's root files, which every project has with its other 
 # directory, such as server/ or apple/.
 base = true
 secrets = []
-shared = []
+
+[[shared]]
+kind = "brewfile"
+path = "components/base/scaffold/Brewfile"
+version = "v1"
+description = "The repository's tools that are not one component's, which `make init` installs before each component's Brewfile: gh."
 
 [[inputs]]
 name = "project_name"
@@ -17,9 +22,9 @@ infer = [{ from = "regex", glob = "README.md", pattern = "(?m)^#[ \\t]+(.+?)[ \\
 
 [[steps]]
 id = "root-makefile"
-description = "The root Makefile includes each component's component.mk, and has the help and templates-update targets."
+description = "The root Makefile includes each component's component.mk, and has the help, templates-update and init targets."
 check = "grep -qs 'wildcard \\*/component\\.mk' Makefile"
-fix = { human = { text = "Copy the Makefile from the base scaffold, or add its TEMPLATES_TAG, NAMESPACES, TEMPLATES_FRAGMENTS, the include of */component.mk, the namespace rule, the fragment download rule, help and templates-update to the project's Makefile. Move the targets that were in it for one component, such as its VAPOR_FLY_* or APPLE_APP_* values, into that component's component.mk." } }
+fix = { human = { text = "Copy the Makefile from the base scaffold, or add its TEMPLATES_TAG, NAMESPACES, TEMPLATES_FRAGMENTS, INITS, the include of */component.mk, the namespace rule, the fragment download rule, help, templates-update and init to the project's Makefile. Move the targets that were in it for one component, such as its VAPOR_FLY_* or APPLE_APP_* values, into that component's component.mk." } }
 
 [[steps]]
 id = "root-gitignore"

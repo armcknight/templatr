@@ -19,11 +19,14 @@ default = "false"
 [detect]
 all = [{ glob = ".github" }]
 
+# gh is in the root Brewfile, from the base component's scaffold, as the
+# repository's tool rather than one component's: this component has no
+# directory to keep a Brewfile in. The step runs at the root.
 [[steps]]
 id = "gh-cli"
-description = "The GitHub CLI is installed."
+description = "The GitHub CLI is installed, from the root Brewfile."
 check = "command -v gh >/dev/null"
-fix = "brew install gh"
+fix = "brew bundle --file=Brewfile"
 
 [[steps]]
 id = "gh-auth"

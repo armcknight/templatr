@@ -9,6 +9,8 @@
 #
 #   TEMPLATES_TAG                  the templatr tag that the scripts are downloaded at
 #   TEMPLATES_MAKE                 where the fragments and the scripts are downloaded to
+#   SUPABASE_DIR                   the directory with the component's Brewfile and, in the cli style, config.toml
+#   SUPABASE_TAPS                  the third-party taps that `supabase-init` trusts
 #   SUPABASE_MIGRATION_STYLE       cli: SQL in supabase/migrations, run by the Supabase CLI;
 #                                  fluent: Fluent migrations, run by the server
 #   SUPABASE_PRODUCT               the executable product that runs the server (fluent)
@@ -26,10 +28,13 @@
 # from .envrc. Nothing here writes to it.
 #
 # supabase comes from supabase/tap/supabase, and psql, pg_ctl and the other
-# Postgres tools from postgresql@$(SUPABASE_PG_VERSION).
+# Postgres tools from postgresql@$(SUPABASE_PG_VERSION), all through
+# SUPABASE_DIR/Brewfile, which `supabase-init` installs.
 
 TEMPLATES_TAG ?=
 TEMPLATES_MAKE ?= .templatr/make
+SUPABASE_DIR ?= .
+SUPABASE_TAPS ?= supabase/tap
 SUPABASE_MIGRATION_STYLE ?= fluent
 SUPABASE_PRODUCT ?=
 SUPABASE_PACKAGE_PATH ?= .
@@ -75,7 +80,16 @@ $(SUPABASE_BIN)/%:
 # The recipes use pipefail, which /bin/sh may not have.
 SHELL := /bin/bash
 
-.PHONY: supabase-db-init supabase-db-reset supabase-db-migrate supabase-db-test-start supabase-db-test-stop supabase-db-status supabase-status-diff supabase-refresh-ca supabase-style supabase-database-url
+.PHONY: supabase-init supabase-db-init supabase-db-reset supabase-db-migrate supabase-db-test-start supabase-db-test-stop supabase-db-status supabase-status-diff supabase-refresh-ca supabase-style supabase-database-url
+
+# Homebrew refuses to load formulae and casks from an untrusted tap, and
+# `brew bundle` stops at the first one without installing anything, so the
+# taps are trusted first. Each command is idempotent.
+## supabase-init: trust the taps and install the component's Brewfile: the Supabase CLI, Postgres, OpenSSL 3 and jq
+supabase-init:
+	@command -v brew >/dev/null 2>&1 || { echo "Homebrew is required: https://brew.sh" >&2; exit 1; }
+	@for tap in $(SUPABASE_TAPS); do brew trust --tap "$$tap" || exit 1; done
+	brew bundle --file=$(SUPABASE_DIR)/Brewfile
 
 ## supabase-db-init: make the local database and run the migrations
 supabase-db-init: supabase-style

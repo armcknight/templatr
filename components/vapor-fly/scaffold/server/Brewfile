@@ -1,4 +1,6 @@
-# The tools the vapor-fly Makefile targets use.
+# The tools the vapor-fly Makefile targets use. `make server init` trusts the
+# armcknight/tools tap, which Homebrew loads the cask from only when it is
+# trusted, and installs them.
 brew "flyctl"                # fly: deploy, status and secrets
 cask "docker"                # docker compose, for `make server serve-docker`
 cask "armcknight/tools/tools" # check-release-ready, which `make server deploy` runs first

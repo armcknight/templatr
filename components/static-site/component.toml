@@ -189,7 +189,7 @@ fix = { human = { text = "Build and publish the site for the first time: `make s
 kind = "make"
 path = "make/static-site.mk"
 version = "v1"
-description = "The static-site-build, static-site-serve, static-site-endserve, static-site-deploy, static-site-bust-cache, static-site-invalidations, static-site-stack and static-site-status targets."
+description = "The static-site-init, static-site-build, static-site-serve, static-site-endserve, static-site-deploy, static-site-bust-cache, static-site-invalidations, static-site-stack and static-site-status targets."
 
 [[shared]]
 kind = "brewfile"

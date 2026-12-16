@@ -6,6 +6,7 @@ The Swift package is at the repository's root, with `CHANGELOG.md`. The componen
 
 ## Building and testing
 
+* `make cli init` installs the tools the commands use, from `cli/Brewfile`.
 * `make cli build` builds the release binaries, and `make cli test` runs the tests. CI builds and tests the package on macOS on each pull request, through `swift-package-ci.yml` from [armcknight/workflows](https://github.com/armcknight/workflows).
 * `make cli install` builds with the commit in the version, such as `1.2.0+d0a4bc2.dirty`, and installs the build. `make cli uninstall` removes it.
 

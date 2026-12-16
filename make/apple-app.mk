@@ -23,8 +23,11 @@
 #   APPLE_APP_BUILD_PREREQUISITES   targets each build runs first, such as one that runs XcodeGen
 #   APPLE_APP_DEPLOY_PREREQUISITES  targets a deploy-beta target also runs first, such as a schema check
 #   APPLE_APP_LOG_DIR               where the targets write their logs, relative to APPLE_APP_DIR
+#   APPLE_APP_TAPS                  the third-party taps that `apple-app-init` trusts
 #
-# prepare-release and vrsn come from the armcknight/tools cask.
+# prepare-release and vrsn come from the armcknight/tools cask, through
+# APPLE_APP_DIR/Brewfile, which `apple-app-init` installs; fastlane comes from
+# the Gemfile there.
 
 APPLE_APP_DIR ?= .
 APPLE_APP_PLATFORMS ?= ios
@@ -32,13 +35,24 @@ APPLE_APP_XCCONFIG ?=
 APPLE_APP_BUILD_PREREQUISITES ?=
 APPLE_APP_DEPLOY_PREREQUISITES ?=
 APPLE_APP_LOG_DIR ?= logs
+APPLE_APP_TAPS ?= armcknight/tools
 FASTLANE ?= bundle exec fastlane
 
 # The platforms that a deploy-beta target uploads. Each apple-app-P-deploy-beta
 # sets it to P.
 APPLE_APP_DEPLOY_PLATFORMS = $(APPLE_APP_PLATFORMS)
 
-.PHONY: apple-app-test apple-app-deploy-beta apple-app-patch apple-app-minor apple-app-major apple-app-xcconfig
+.PHONY: apple-app-init apple-app-test apple-app-deploy-beta apple-app-patch apple-app-minor apple-app-major apple-app-xcconfig
+
+# Homebrew refuses to load formulae and casks from an untrusted tap, and
+# `brew bundle` stops at the first one without installing anything, so the
+# taps are trusted first. Each command is idempotent.
+## apple-app-init: trust the taps, install the component's Brewfile, and bundle install its Gemfile
+apple-app-init:
+	@command -v brew >/dev/null 2>&1 || { echo "Homebrew is required: https://brew.sh" >&2; exit 1; }
+	@for tap in $(APPLE_APP_TAPS); do brew trust --tap "$$tap" || exit 1; done
+	brew bundle --file=$(APPLE_APP_DIR)/Brewfile
+	@if [ -f $(APPLE_APP_DIR)/Gemfile ]; then cd $(APPLE_APP_DIR) && bundle install; fi
 
 ## apple-app-test: run the tests for every platform through the shared fastlane lanes
 apple-app-test: $(foreach p,$(APPLE_APP_PLATFORMS),apple-app-$(p)-test)

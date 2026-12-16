@@ -6,6 +6,7 @@ The component's files are in `supabase/`: in the `cli` style, the Supabase CLI's
 
 ## Databases
 
+* `make local-db tools` installs the tools the commands use, from `supabase/Brewfile`: the Supabase CLI, Postgres, OpenSSL 3 and jq. It is not `make local-db init`, which is the database.
 * `make local-db init` makes the local development database and runs the migrations; `make local-db reset` deletes it and makes it again; `make local-db migrate` runs only the new migrations. In the `cli` style they use the Supabase CLI's local stack (`supabase start`, `supabase db reset`); in the `fluent` style, Homebrew's Postgres and the server's `migrate` command.
 * Tests use the isolated test database: `make local-db test-start`, at `SUPABASE_TEST_DATABASE_URL` (port 5433), and `make local-db test-stop`. Never point tests at the development database or the remote one.
 * `make local-db status` writes the local database's tables, columns, row counts and migrations to `supabase/status/local.json`. `make server status-diff` compares them with the remote database's, and exits 1 when they differ. It only reads the remote database.

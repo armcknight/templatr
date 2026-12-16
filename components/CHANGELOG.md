@@ -12,6 +12,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `make init` in the root Makefile installs the tools: the root Brewfile's, then each component's through the target its `component.mk` adds to `INITS`. The base scaffold has the root Brewfile, with gh.
+- `apple-app-init`, `vapor-fly-init`, `static-site-init` and `supabase-init` in the fragments, and `make apple init`, `make server init`, `make site init` and `make local-db tools` in the scaffolds: each trusts the component's taps and installs its directory's Brewfile; apple-app and static-site also install the Gemfile's or package.json's packages.
+- The supabase component has `supabase/Brewfile`, with the Supabase CLI, Postgres at `pg_version`, OpenSSL 3 and jq.
+
+### Changed
+
+- The supabase tools step and the github-repo gh-cli step install from the Brewfiles, not from a list of their own. A project bootstrapped before this tag gets the root Brewfile from `templatr bootstrap`.
+
 ## [v3.2.0] 2026-12-15
 
 ### Added

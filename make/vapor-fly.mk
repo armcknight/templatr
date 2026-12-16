@@ -17,8 +17,10 @@
 #   VAPOR_FLY_BUILD_PREREQUISITES  targets each build runs first
 #   VAPOR_FLY_DEPLOY_PREREQUISITES targets vapor-fly-deploy also runs first, such as a migration check
 #   VAPOR_FLY_LOG_DIR              where the targets write their logs
+#   VAPOR_FLY_TAPS                 the third-party taps that `vapor-fly-init` trusts
 #
-# check-release-ready comes from the armcknight/tools cask, and fly from flyctl.
+# check-release-ready comes from the armcknight/tools cask, and fly from flyctl,
+# both through VAPOR_FLY_DIR/Brewfile, which `vapor-fly-init` installs.
 
 VAPOR_FLY_DIR ?= .
 VAPOR_FLY_PRODUCT ?=
@@ -31,11 +33,21 @@ VAPOR_FLY_BUILD_PREREQUISITES ?=
 VAPOR_FLY_DEPLOY_PREREQUISITES ?=
 VAPOR_FLY_LOG_DIR ?= $(VAPOR_FLY_DIR)/logs
 VAPOR_FLY_URL ?= https://$(VAPOR_FLY_APP).fly.dev
+VAPOR_FLY_TAPS ?= armcknight/tools
 
 # The recipes use pipefail, which /bin/sh may not have.
 SHELL := /bin/bash
 
-.PHONY: vapor-fly-build vapor-fly-serve vapor-fly-serve-docker vapor-fly-serve-docker-down vapor-fly-deploy vapor-fly-status vapor-fly-product vapor-fly-app
+.PHONY: vapor-fly-init vapor-fly-build vapor-fly-serve vapor-fly-serve-docker vapor-fly-serve-docker-down vapor-fly-deploy vapor-fly-status vapor-fly-product vapor-fly-app
+
+# Homebrew refuses to load formulae and casks from an untrusted tap, and
+# `brew bundle` stops at the first one without installing anything, so the
+# taps are trusted first. Each command is idempotent.
+## vapor-fly-init: trust the taps and install the component's Brewfile
+vapor-fly-init:
+	@command -v brew >/dev/null 2>&1 || { echo "Homebrew is required: https://brew.sh" >&2; exit 1; }
+	@for tap in $(VAPOR_FLY_TAPS); do brew trust --tap "$$tap" || exit 1; done
+	brew bundle --file=$(VAPOR_FLY_DIR)/Brewfile
 
 ## vapor-fly-build: build the server with swift build
 vapor-fly-build: vapor-fly-product $(VAPOR_FLY_BUILD_PREREQUISITES)

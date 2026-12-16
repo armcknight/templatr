@@ -9,7 +9,7 @@ Run these from the repository's root:
 * `make site status` shows the bucket, the distribution and the certificate, and https://{{inputs.domain}}/DEPLOYED, what is live.
 * `make site bust-cache PATHS="/ /index.html"` clears pages from CloudFront by hand, and `make site invalidations` shows whether a clear has finished.
 * `make site stack` changes the hosting after a change to `component.mk`'s `STATIC_SITE_WITH_WWW` or `STATIC_SITE_PRICE_CLASS`, and `make site redirects` makes the stack of each old domain in `STATIC_SITE_REDIRECT_FROM`, which then redirects every address, with its www, to the same path here. Only the owner runs them.
-* `brew bundle --file site/Brewfile` installs the tools these commands use.
+* `make site init` installs the tools these commands use, from `site/Brewfile`, and then the generator's packages: `bundle install` when `site/` has a Gemfile, `npm install` when it has a package.json. `make init` at the root does the same for every component.
 
 ## Before the first deploy
 

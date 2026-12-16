@@ -168,7 +168,7 @@ description = "Deploys the default branch's tip to Fly with its GIT_SHA, by hand
 kind = "make"
 path = "make/vapor-fly.mk"
 version = "v1"
-description = "The vapor-fly-build, vapor-fly-serve, vapor-fly-serve-docker, vapor-fly-deploy and vapor-fly-status targets."
+description = "The vapor-fly-init, vapor-fly-build, vapor-fly-serve, vapor-fly-serve-docker, vapor-fly-deploy and vapor-fly-status targets."
 
 [[shared]]
 kind = "brewfile"

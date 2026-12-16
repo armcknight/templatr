@@ -1,7 +1,8 @@
-# The tools the apple-app component's lanes and targets use. The armcknight/tools
-# cask has prepare-release, vrsn and read-changelog, for `make deploy-beta`, and
-# ota-publish, for staging builds. Homebrew loads it only from a trusted tap:
-# run `brew trust armcknight/tools` before `brew bundle`.
+# The tools the apple-app component's lanes and targets use. `make apple init`
+# trusts the tap, installs them, and then runs `bundle install` for the Gemfile.
+# The armcknight/tools cask has prepare-release, vrsn and read-changelog, for
+# `make apple deploy-beta`, and ota-publish, for staging builds. Homebrew loads
+# it only from a trusted tap, which `make apple init` does first.
 tap "armcknight/tools"
 
 brew "xcbeautify"

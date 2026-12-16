@@ -33,10 +33,14 @@ STATIC_SITE_DEPLOY_PREREQUISITES =
 
 NAMESPACES += site
 TEMPLATES_FRAGMENTS += $(TEMPLATES_MAKE)/static-site.mk
+INITS += site-init
 
 include $(TEMPLATES_MAKE)/static-site.mk
 
-.PHONY: site-build site-serve site-endserve site-deploy site-bust-cache site-invalidations site-stack site-redirects site-status
+.PHONY: site-init site-build site-serve site-endserve site-deploy site-bust-cache site-invalidations site-stack site-redirects site-status
+
+## site-init: install site/Brewfile, then the generator's packages from site/Gemfile or site/package.json
+site-init: static-site-init
 
 ## site-build: build the site into site/{{inputs.output}}
 site-build: static-site-build

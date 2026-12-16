@@ -19,6 +19,7 @@ SWIFT_CLI_DIR = cli
 
 NAMESPACES += cli
 TEMPLATES_FRAGMENTS += $(TEMPLATES_MAKE)/swift-cli.mk
+INITS += cli-init
 
 # This repository is the fragments' source. Its own fragment is copied from the
 # working tree's make/ in place of the download at TEMPLATES_TAG that every

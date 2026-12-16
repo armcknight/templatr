@@ -1,9 +1,10 @@
-# The tools the static-site Makefile targets use. `brew bundle --file
-# site/Brewfile` installs them.
+# The tools the static-site Makefile targets use. `make site init` installs
+# them, and then the generator's own packages: `bundle install` when site/ has
+# a Gemfile, `npm install` when it has a package.json.
 brew "awscli"                 # aws: the deploy, the stack and the cache
 
 # The generator. Keep the one the site uses, and remove the others.
-# brew "rbenv"                # Jekyll: Ruby through rbenv, then `bundle install` in site/
+# brew "rbenv"                # Jekyll: Ruby through rbenv, with the Gemfile
 # brew "ruby-build"
 # brew "hugo"                 # Hugo
-# brew "node"                 # Vite: then `npm install` in site/
+# brew "node"                 # Vite: with package.json

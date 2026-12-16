@@ -6,6 +6,7 @@ The server's files are in `server/`: its Swift package, the Dockerfile, `fly.tom
 
 ## Building and testing
 
+* `make server init` installs the tools the commands use, from `server/Brewfile`.
 * `make server build` builds the server, and `make server serve` runs it on this Mac. `make server serve-docker` runs the image that Fly runs, with docker compose, for Linux parity.
 * `swift test` in `server/` runs the tests. CI builds and tests the package on Linux in the swift image on each pull request, and builds the Docker image, through `vapor-ci.yml` from [armcknight/workflows](https://github.com/armcknight/workflows). Code that builds on macOS can fail on Linux: Foundation differs, and Darwin-only packages do not build. Put a Darwin-only dependency behind `condition: .when(platforms: [.macOS])`.
 * The Swift version in the Dockerfile's `FROM swift:` lines and in the `swift-image` of `.github/workflows/vapor-fly-ci.yml` stay the same.

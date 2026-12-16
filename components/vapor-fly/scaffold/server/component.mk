@@ -19,10 +19,14 @@ VAPOR_FLY_DEPLOY_PREREQUISITES =
 
 NAMESPACES += server
 TEMPLATES_FRAGMENTS += $(TEMPLATES_MAKE)/vapor-fly.mk
+INITS += server-init
 
 include $(TEMPLATES_MAKE)/vapor-fly.mk
 
-.PHONY: server-build server-serve server-serve-docker server-serve-docker-down server-deploy server-status
+.PHONY: server-init server-build server-serve server-serve-docker server-serve-docker-down server-deploy server-status
+
+## server-init: trust the taps and install server/Brewfile
+server-init: vapor-fly-init
 
 ## server-build: build the server
 server-build: vapor-fly-build

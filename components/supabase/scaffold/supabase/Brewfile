@@ -1,0 +1,10 @@
+# The tools the supabase Makefile targets and `templatr check` use. `make
+# local-db tools` trusts the tap and installs them, and so does `make init`.
+#
+# supabase/tap is a third-party tap: Homebrew loads nothing from it until it is
+# trusted, which `make local-db tools` does first.
+tap "supabase/tap"
+brew "supabase/tap/supabase"            # the Supabase CLI: the local stack, the migrations and the project's status
+brew "postgresql@{{inputs.pg_version}}" # psql, pg_ctl and the other Postgres tools, for the local and the test databases
+brew "openssl@3"                        # TLS in the Postgres protocol, which macOS's openssl cannot start, for `make server refresh-ca`
+brew "jq"                               # the status snapshots and their diff

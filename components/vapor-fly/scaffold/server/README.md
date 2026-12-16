@@ -6,4 +6,4 @@ Run these from the repository's root:
 
 * `make server serve` runs it on this Mac, and `make server serve-docker` runs its image with docker compose.
 * `make server deploy` deploys it to Fly.io. Only the owner deploys.
-* `brew bundle --file server/Brewfile` installs the tools that these commands use.
+* `make server init` installs the tools that these commands use, from `server/Brewfile`. `make init` at the root does the same for every component.

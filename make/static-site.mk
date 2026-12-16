@@ -25,8 +25,11 @@
 #   STATIC_SITE_BUILD_PREREQUISITES  targets each build runs first
 #   STATIC_SITE_DEPLOY_PREREQUISITES targets static-site-deploy also runs first, such as a link check
 #   STATIC_SITE_LOG_DIR              where the targets write their logs
+#   STATIC_SITE_TAPS                 the third-party taps that `static-site-init` trusts, none by default
 #
-# aws comes from awscli, and the site's generator from the site's Brewfile.
+# aws comes from awscli, and the site's generator with it from
+# STATIC_SITE_DIR/Brewfile, which `static-site-init` installs; it then installs
+# the generator's own packages from the Gemfile or package.json there.
 
 TEMPLATES_TAG ?=
 TEMPLATES_MAKE ?= .templatr/make
@@ -45,6 +48,7 @@ STATIC_SITE_REDIRECT_FROM ?=
 STATIC_SITE_BUILD_PREREQUISITES ?=
 STATIC_SITE_DEPLOY_PREREQUISITES ?=
 STATIC_SITE_LOG_DIR ?= $(STATIC_SITE_DIR)/logs
+STATIC_SITE_TAPS ?=
 STATIC_SITE_STAMP ?= $(STATIC_SITE_DIR)/DEPLOYED
 # The CloudFormation stack, named for the domain, in us-east-1.
 STATIC_SITE_STACK ?= site-$(subst .,-,$(STATIC_SITE_DOMAIN))
@@ -79,7 +83,18 @@ STATIC_SITE_AWS = aws --profile $(STATIC_SITE_PROFILE) --no-cli-pager
 # An output of the stack, read when a recipe runs: $(call static_site_output,DistributionId).
 static_site_output = $$($(STATIC_SITE_AWS) cloudformation describe-stacks --stack-name $(STATIC_SITE_STACK) --region us-east-1 --query "Stacks[0].Outputs[?OutputKey=='$(1)'].OutputValue | [0]" --output text)
 
-.PHONY: static-site-build static-site-serve static-site-endserve static-site-deploy static-site-bust-cache static-site-invalidations static-site-stack static-site-redirects static-site-status static-site-domain
+.PHONY: static-site-init static-site-build static-site-serve static-site-endserve static-site-deploy static-site-bust-cache static-site-invalidations static-site-stack static-site-redirects static-site-status static-site-domain
+
+# Homebrew refuses to load formulae and casks from an untrusted tap, and
+# `brew bundle` stops at the first one without installing anything, so the
+# taps are trusted first. Each command is idempotent.
+## static-site-init: trust the taps, install the component's Brewfile, and install the generator's packages
+static-site-init:
+	@command -v brew >/dev/null 2>&1 || { echo "Homebrew is required: https://brew.sh" >&2; exit 1; }
+	@for tap in $(STATIC_SITE_TAPS); do brew trust --tap "$$tap" || exit 1; done
+	brew bundle --file=$(STATIC_SITE_DIR)/Brewfile
+	@if [ -f $(STATIC_SITE_DIR)/Gemfile ]; then cd $(STATIC_SITE_DIR) && bundle install; fi
+	@if [ -f $(STATIC_SITE_DIR)/package.json ]; then cd $(STATIC_SITE_DIR) && npm install; fi
 
 ## static-site-build: build the site into its output directory; nothing to do when STATIC_SITE_BUILD is empty
 static-site-build: $(STATIC_SITE_BUILD_PREREQUISITES)

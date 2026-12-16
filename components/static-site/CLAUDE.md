@@ -6,6 +6,7 @@ The site's files are in `site/`: the generator's sources, its output directory, 
 
 ## Building and serving
 
+* `make site init` installs the tools the commands use, from `site/Brewfile`, and then the generator's packages from `site/`'s Gemfile or package.json.
 * `make site build` runs the build command in `site/`, and writes the site into its output directory. `make site serve` serves that output at `http://localhost:<port>` as the distribution serves it, with directory indexes and the 404 page; it serves the build, not the sources, so build again after a change. `make site endserve` stops it.
 * A page's address is its directory with a slash, such as `/blog/`: the distribution gives it the directory's `index.html`, and redirects `/blog` to `/blog/`, as `www.<domain>` redirects to the domain. Link to the form with the slash, and put it in `<link rel="canonical">`.
 * Every page needs a title, a description, Open Graph tags and a canonical link, and the site needs `404.html`, `robots.txt` and a sitemap: `site/README.md` lists them, and `templatr check` checks for the 404 page and the robots file.

@@ -163,11 +163,13 @@ human = { text = "In https://supabase.com/dashboard/account/tokens (with two-fac
 rotateEvery = "1y"
 when = { input = "migration_style", equals = "cli" }
 
+# The step runs in supabase/, where the scaffold's Brewfile lists these tools;
+# `make local-db tools` installs the same file.
 [[steps]]
 id = "tools"
-description = "The Supabase CLI, the Postgres tools at pg_version, OpenSSL 3 and jq are installed."
+description = "The Supabase CLI, the Postgres tools at pg_version, OpenSSL 3 and jq are installed, from supabase/Brewfile."
 check = "command -v supabase >/dev/null && command -v jq >/dev/null && test -x \"$(brew --prefix)/opt/postgresql@\"{{inputs.pg_version}}\"/bin/psql\" && test -x \"$(brew --prefix)/opt/openssl@3/bin/openssl\""
-fix = "brew install supabase/tap/supabase postgresql@{{inputs.pg_version}} openssl@3 jq"
+fix = "brew trust --tap supabase/tap && brew bundle --file=Brewfile"
 
 [[steps]]
 id = "supabase-project"
@@ -221,7 +223,13 @@ fix = { human = { text = "Copy .github/workflows/supabase-migrate.yml from the s
 kind = "make"
 path = "make/supabase.mk"
 version = "v1"
-description = "The supabase-db-init, supabase-db-reset, supabase-db-migrate, supabase-db-test-start, supabase-db-test-stop, supabase-db-status, supabase-status-diff and supabase-refresh-ca targets."
+description = "The supabase-init, supabase-db-init, supabase-db-reset, supabase-db-migrate, supabase-db-test-start, supabase-db-test-stop, supabase-db-status, supabase-status-diff and supabase-refresh-ca targets."
+
+[[shared]]
+kind = "brewfile"
+path = "components/supabase/scaffold/supabase/Brewfile"
+version = "v1"
+description = "The tools the Makefile targets and the tools step use: the Supabase CLI, Postgres at pg_version, OpenSSL 3 and jq."
 
 [[shared]]
 kind = "script"

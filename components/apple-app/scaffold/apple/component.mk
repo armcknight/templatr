@@ -24,10 +24,14 @@ APPLE_APP_DEPLOY_PREREQUISITES =
 
 NAMESPACES += apple
 TEMPLATES_FRAGMENTS += $(TEMPLATES_MAKE)/apple-app.mk
+INITS += apple-init
 
 include $(TEMPLATES_MAKE)/apple-app.mk
 
-.PHONY: apple-test apple-deploy-beta apple-patch apple-minor apple-major apple-generate
+.PHONY: apple-init apple-test apple-deploy-beta apple-patch apple-minor apple-major apple-generate
+
+## apple-init: trust the taps, install apple/Brewfile, and bundle install apple/Gemfile
+apple-init: apple-app-init
 
 ## apple-generate: run Arkana and XcodeGen, when the app uses them
 apple-generate:

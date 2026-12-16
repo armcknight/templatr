@@ -8,6 +8,7 @@ The one Xcode project in `apple/` builds the app for each platform in `APPLE_APP
 
 ## Building and testing
 
+* `make apple init` installs the tools the commands use, from `apple/Brewfile`, and runs `bundle install` for `apple/Gemfile`.
 * `make apple <platform> test`, or `bundle exec fastlane <platform> test` in `apple/`, runs the tests for one platform. `make apple test` runs them for every platform. CI runs the `ios` lane on each pull request through `ios-ci.yml` from [armcknight/workflows](https://github.com/armcknight/workflows).
 * `make apple ios stage`, or `bundle exec fastlane ios stage` in `apple/`, builds an ad-hoc IPA for staging. Only `ios` has a staging build. A person asks CI for a staging build of a pull request by commenting `/build-staging` on it; CI then posts an install link.
 * An iOS app's embedded watch app builds with `ios`.

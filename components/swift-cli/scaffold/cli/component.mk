@@ -16,6 +16,7 @@ SWIFT_CLI_DIR = cli
 
 NAMESPACES += cli
 TEMPLATES_FRAGMENTS += $(TEMPLATES_MAKE)/swift-cli.mk
+INITS += cli-init
 
 include $(TEMPLATES_MAKE)/swift-cli.mk
 

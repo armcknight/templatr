@@ -294,7 +294,7 @@ description = "Deletes a pull request's staging builds when it closes."
 kind = "make"
 path = "make/apple-app.mk"
 version = "v1"
-description = "The apple-app-test and apple-app-deploy-beta targets for every platform, apple-app-<platform>-test and apple-app-<platform>-deploy-beta for each, apple-app-ios-stage, and apple-app-patch, apple-app-minor and apple-app-major."
+description = "The apple-app-init target, apple-app-test and apple-app-deploy-beta for every platform, apple-app-<platform>-test and apple-app-<platform>-deploy-beta for each, apple-app-ios-stage, and apple-app-patch, apple-app-minor and apple-app-major."
 
 [[shared]]
 kind = "brewfile"
