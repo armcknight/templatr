@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.3.0] 2026-12-15
+
 ### Added
 
 - An input can have `madeBy`, the id of the step whose fix makes its value. `templatr bootstrap` never asks for it, and neither command reports it as missing.
