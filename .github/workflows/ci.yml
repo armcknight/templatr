@@ -24,6 +24,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The supabase component's scripts, which SupabaseProjectStepTests run,
+      # read the Supabase CLI's JSON with jq. macOS 15 ships it; the swift
+      # image does not.
+      - name: Install jq
+        run: apt-get update -q && apt-get install -y -q jq
+
       - name: Build
         run: swift build
 
