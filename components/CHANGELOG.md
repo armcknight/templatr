@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v3.3.0] 2026-12-15
+
 ### Fixed
 
 - `vapor-fly-deploy` says that `fly deploy` failed and nothing was deployed when it fails, not that the deploy finished and the health check did not answer.
