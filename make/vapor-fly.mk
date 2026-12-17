@@ -8,6 +8,7 @@
 # reads the rule:
 #
 #   VAPOR_FLY_DIR                  the directory with the server's Swift package, Dockerfile and fly.toml
+#   VAPOR_FLY_BUILD_CONTEXT        the Docker build context of a deploy, such as `.` when the image needs a local package at the root; default VAPOR_FLY_DIR
 #   VAPOR_FLY_PRODUCT              the executable product that runs the server
 #   VAPOR_FLY_APP                  the Fly app
 #   VAPOR_FLY_HEALTH_PATH          the path that answers 200 when the server is ready
@@ -23,6 +24,7 @@
 # both through VAPOR_FLY_DIR/Brewfile, which `vapor-fly-init` installs.
 
 VAPOR_FLY_DIR ?= .
+VAPOR_FLY_BUILD_CONTEXT ?= $(VAPOR_FLY_DIR)
 VAPOR_FLY_PRODUCT ?=
 VAPOR_FLY_APP ?=
 VAPOR_FLY_HEALTH_PATH ?= /healthz
@@ -71,15 +73,18 @@ vapor-fly-serve-docker-down:
 # server that is not on VAPOR_FLY_BRANCH. check-release-ready stops it first.
 # The image gets the commit as GIT_SHA, and the deploy waits until the health
 # check answers. fly deploy reads fly.toml in VAPOR_FLY_DIR, and builds the
-# Dockerfile there with that directory as the context. The log, in
-# VAPOR_FLY_LOG_DIR, is named with the commit.
+# Dockerfile there with VAPOR_FLY_BUILD_CONTEXT as the context, so the
+# .dockerignore at that directory's root applies. fly deploy changes to the
+# context's directory, so it is given the absolute paths of fly.toml and the
+# Dockerfile. A dockerfile in fly.toml's [build] wins, relative to fly.toml. The
+# log, in VAPOR_FLY_LOG_DIR, is named with the commit.
 ## vapor-fly-deploy: deploy a clean, current checkout of VAPOR_FLY_BRANCH to Fly; only the owner runs it
 vapor-fly-deploy: vapor-fly-app $(VAPOR_FLY_DEPLOY_PREREQUISITES)
 	@check-release-ready --branch $(VAPOR_FLY_BRANCH)
 	@mkdir -p $(VAPOR_FLY_LOG_DIR); set -o pipefail; \
 	SHA=$$(git rev-parse --short HEAD); \
 	{ \
-	  if ! fly deploy $(VAPOR_FLY_DIR) --app $(VAPOR_FLY_APP) --build-arg GIT_SHA=$$SHA; then \
+	  if ! fly deploy $(VAPOR_FLY_BUILD_CONTEXT) --app $(VAPOR_FLY_APP) --config $(abspath $(VAPOR_FLY_DIR)/fly.toml) --dockerfile $(abspath $(VAPOR_FLY_DIR)/Dockerfile) --build-arg GIT_SHA=$$SHA; then \
 	    echo "fly deploy failed, so $$SHA was not deployed. See the output above." >&2; exit 1; \
 	  fi; \
 	  echo "Waiting for $(VAPOR_FLY_URL)$(VAPOR_FLY_HEALTH_PATH) to answer..."; \
