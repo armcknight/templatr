@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `VAPOR_FLY_BUILD_CONTEXT` in `make/vapor-fly.mk`: the Docker build context of `vapor-fly-deploy`, `VAPOR_FLY_DIR` by default. Set it to `.` when the image needs a local package at the repository's root. `vapor-fly-deploy` gives `fly deploy` the absolute paths of `VAPOR_FLY_DIR`'s `fly.toml` and Dockerfile, so they stay in the server's directory. The vapor-fly `CLAUDE.md` says how to move the context in the workflows and `docker-compose.yml` too; the workflows' `build-context` input needs the armcknight/workflows release that adds it.
+- vapor-fly: with it, `make vapor-fly-deploy` stops when `VAPOR_FLY_BUILD_CONTEXT` reaches beyond `VAPOR_FLY_DIR` and has no ignore file (its `.dockerignore`, or `fly.toml`'s `ignorefile`), so that files such as `.envrc`, `.env`, `.git` and `worktrees/` are not sent to Fly's builder. The vapor-fly `CLAUDE.md` says how to write an allow-list `.dockerignore` for the root.
+
 ## [v3.3.0] 2026-12-15
 
 ### Fixed

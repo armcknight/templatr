@@ -8,6 +8,7 @@
 # reads the rule:
 #
 #   VAPOR_FLY_DIR                  the directory with the server's Swift package, Dockerfile and fly.toml
+#   VAPOR_FLY_BUILD_CONTEXT        the Docker build context of a deploy, such as `.` when the image needs a local package at the root; default VAPOR_FLY_DIR
 #   VAPOR_FLY_PRODUCT              the executable product that runs the server
 #   VAPOR_FLY_APP                  the Fly app
 #   VAPOR_FLY_HEALTH_PATH          the path that answers 200 when the server is ready
@@ -23,6 +24,7 @@
 # both through VAPOR_FLY_DIR/Brewfile, which `vapor-fly-init` installs.
 
 VAPOR_FLY_DIR ?= .
+VAPOR_FLY_BUILD_CONTEXT ?= $(VAPOR_FLY_DIR)
 VAPOR_FLY_PRODUCT ?=
 VAPOR_FLY_APP ?=
 VAPOR_FLY_HEALTH_PATH ?= /healthz
@@ -38,7 +40,7 @@ VAPOR_FLY_TAPS ?= armcknight/tools
 # The recipes use pipefail, which /bin/sh may not have.
 SHELL := /bin/bash
 
-.PHONY: vapor-fly-init vapor-fly-build vapor-fly-serve vapor-fly-serve-docker vapor-fly-serve-docker-down vapor-fly-deploy vapor-fly-status vapor-fly-product vapor-fly-app
+.PHONY: vapor-fly-init vapor-fly-build vapor-fly-serve vapor-fly-serve-docker vapor-fly-serve-docker-down vapor-fly-deploy vapor-fly-build-context-check vapor-fly-status vapor-fly-product vapor-fly-app
 
 # Homebrew refuses to load formulae and casks from an untrusted tap, and
 # `brew bundle` stops at the first one without installing anything, so the
@@ -71,15 +73,33 @@ vapor-fly-serve-docker-down:
 # server that is not on VAPOR_FLY_BRANCH. check-release-ready stops it first.
 # The image gets the commit as GIT_SHA, and the deploy waits until the health
 # check answers. fly deploy reads fly.toml in VAPOR_FLY_DIR, and builds the
-# Dockerfile there with that directory as the context. The log, in
-# VAPOR_FLY_LOG_DIR, is named with the commit.
+# Dockerfile there with VAPOR_FLY_BUILD_CONTEXT as the context, so the
+# .dockerignore at that directory's root applies. fly deploy changes to the
+# context's directory, so it is given the absolute paths of fly.toml and the
+# Dockerfile. A dockerfile in fly.toml's [build] wins, relative to fly.toml. The
+# log, in VAPOR_FLY_LOG_DIR, is named with the commit.
+# The whole build context goes to Fly's remote builder, and a `COPY . .` puts
+# it in a build stage. A context that reaches beyond VAPOR_FLY_DIR, such as the
+# repository root, must therefore have its own ignore file — its .dockerignore,
+# or the ignorefile that fly.toml's [build] names — or files such as .envrc,
+# .env, .git and worktrees/ would go with it.
+vapor-fly-build-context-check:
+	@context="$$(cd $(VAPOR_FLY_BUILD_CONTEXT) && pwd -P)"; server="$$(cd $(VAPOR_FLY_DIR) && pwd -P)"; \
+	case "$$context/" in "$$server/"*) exit 0 ;; esac; \
+	ignorefile="$$(sed -n '/^\[build\]/,/^\[/s/^[[:space:]]*ignorefile[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' $(VAPOR_FLY_DIR)/fly.toml | head -n 1)"; \
+	if [ -f "$$context/.dockerignore" ] || { [ -n "$$ignorefile" ] && [ -f "$(VAPOR_FLY_DIR)/$$ignorefile" ]; }; then exit 0; fi; \
+	echo "The build context $(VAPOR_FLY_BUILD_CONTEXT) ($$context) reaches beyond $(VAPOR_FLY_DIR), and it has no ignore file." >&2; \
+	echo "Add a .dockerignore at $$context that starts with '*' and re-includes only what the image needs," >&2; \
+	echo "so that files such as .envrc, .env, .git and worktrees/ are not sent to Fly's builder." >&2; \
+	exit 1
+
 ## vapor-fly-deploy: deploy a clean, current checkout of VAPOR_FLY_BRANCH to Fly; only the owner runs it
-vapor-fly-deploy: vapor-fly-app $(VAPOR_FLY_DEPLOY_PREREQUISITES)
+vapor-fly-deploy: vapor-fly-app vapor-fly-build-context-check $(VAPOR_FLY_DEPLOY_PREREQUISITES)
 	@check-release-ready --branch $(VAPOR_FLY_BRANCH)
 	@mkdir -p $(VAPOR_FLY_LOG_DIR); set -o pipefail; \
 	SHA=$$(git rev-parse --short HEAD); \
 	{ \
-	  if ! fly deploy $(VAPOR_FLY_DIR) --app $(VAPOR_FLY_APP) --build-arg GIT_SHA=$$SHA; then \
+	  if ! fly deploy $(VAPOR_FLY_BUILD_CONTEXT) --app $(VAPOR_FLY_APP) --config $(abspath $(VAPOR_FLY_DIR)/fly.toml) --dockerfile $(abspath $(VAPOR_FLY_DIR)/Dockerfile) --build-arg GIT_SHA=$$SHA; then \
 	    echo "fly deploy failed, so $$SHA was not deployed. See the output above." >&2; exit 1; \
 	  fi; \
 	  echo "Waiting for $(VAPOR_FLY_URL)$(VAPOR_FLY_HEALTH_PATH) to answer..."; \
