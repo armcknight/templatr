@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v3.4.0] 2026-12-18
+
 ### Added
 
 - `VAPOR_FLY_BUILD_CONTEXT` in `make/vapor-fly.mk`: the Docker build context of `vapor-fly-deploy`, `VAPOR_FLY_DIR` by default. Set it to `.` when the image needs a local package at the repository's root. `vapor-fly-deploy` gives `fly deploy` the absolute paths of `VAPOR_FLY_DIR`'s `fly.toml` and Dockerfile, so they stay in the server's directory. The vapor-fly `CLAUDE.md` says how to move the context in the workflows and `docker-compose.yml` too; the workflows' `build-context` input needs the armcknight/workflows release that adds it.
