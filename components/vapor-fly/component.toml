@@ -155,7 +155,7 @@ kind = "workflow"
 repo = "armcknight/workflows"
 path = ".github/workflows/vapor-ci.yml"
 version = "4"
-description = "Builds and tests the package on Linux in the swift image on each pull request, and builds the Docker image."
+description = "Builds and tests the package on Linux in the swift image on each pull request, and builds the Docker image on each push to the default branch."
 
 [[shared]]
 kind = "workflow"

@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- vapor-fly: the scaffold's `vapor-fly-ci.yml` builds the Docker image only on a push to the default branch, not on each pull request, with `docker-build: ${{ github.event_name != 'pull_request' }}`, because the image build is slow. Pull requests still build and test the server on Linux. A project made before this keeps its own `vapor-fly-ci.yml`: add the same line to it. The vapor-fly `CLAUDE.md` says so.
+
 ## [v3.4.1] 2026-12-18
 
 ### Fixed

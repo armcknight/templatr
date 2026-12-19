@@ -16,3 +16,8 @@ jobs:
       product: {{inputs.product}}
       # The server's Swift package is in server/.
       working-directory: server
+      # The image build is slow, so pull requests skip it: they still build and
+      # test the server on Linux. Each push to the default branch builds the
+      # image, so a broken Dockerfile shows there before a deploy, which builds
+      # it again on Fly's builder.
+      docker-build: ${{ github.event_name != 'pull_request' }}
