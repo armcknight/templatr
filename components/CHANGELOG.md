@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v4.0.0] 2026-12-19
+
 ### Changed
 
 - vapor-fly: the scaffold's `vapor-fly-ci.yml` no longer builds the Docker image (`docker-build: false`), which only a deploy builds now, on Fly's builder; existing projects can add the same line.
