@@ -288,10 +288,14 @@ struct SupabaseTests {
 
     // direnv exports the remote database's connection string as DATABASE_URL.
     // The fluent migrate command must get the local database's URL instead.
-    @Test("supabase-db-migrate gives the migrate command the local DATABASE_URL in the fluent style")
+    // The swift image that CI's validate job runs in has no make.
+    @Test(
+        "supabase-db-migrate gives the migrate command the local DATABASE_URL in the fluent style",
+        .enabled(if: makePath != nil, "make is not installed")
+    )
     func migrateUsesTheLocalDatabase() throws {
         let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/make")
+        process.executableURL = URL(fileURLWithPath: try #require(makePath))
         process.arguments = [
             "-n", "-f", repositoryRoot.appendingPathComponent("make/supabase.mk").path, "supabase-db-migrate",
             "SUPABASE_MIGRATION_STYLE=fluent", "SUPABASE_PRODUCT=demo-server", "SUPABASE_DB_NAME=demo",
@@ -311,3 +315,9 @@ struct SupabaseTests {
         #expect(!text.contains("remote.example.invalid"))
     }
 }
+
+/// The first make on PATH, or nil when there is none.
+private let makePath: String? = (ProcessInfo.processInfo.environment["PATH"] ?? "")
+    .split(separator: ":")
+    .map { "\($0)/make" }
+    .first { FileManager.default.isExecutableFile(atPath: $0) }
