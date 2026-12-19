@@ -16,3 +16,7 @@ jobs:
       product: {{inputs.product}}
       # The server's Swift package is in server/.
       working-directory: server
+      # The image build is slow, so CI does not build it: a deploy builds it on
+      # Fly's builder. CI still builds and tests the server on Linux. Set it to
+      # true to build the image in CI again.
+      docker-build: false
