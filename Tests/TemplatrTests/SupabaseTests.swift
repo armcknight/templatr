@@ -285,4 +285,29 @@ struct SupabaseTests {
         #expect(inputs["database_name"] == .some(nil))
         #expect(inputs["pg_version"] == "17")
     }
+
+    // direnv exports the remote database's connection string as DATABASE_URL.
+    // The fluent migrate command must get the local database's URL instead.
+    @Test("supabase-db-migrate gives the migrate command the local DATABASE_URL in the fluent style")
+    func migrateUsesTheLocalDatabase() throws {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/make")
+        process.arguments = [
+            "-n", "-f", repositoryRoot.appendingPathComponent("make/supabase.mk").path, "supabase-db-migrate",
+            "SUPABASE_MIGRATION_STYLE=fluent", "SUPABASE_PRODUCT=demo-server", "SUPABASE_DB_NAME=demo",
+        ]
+        var environment = ProcessInfo.processInfo.environment
+        environment["DATABASE_URL"] = "postgres://remote.example.invalid:5432/postgres"
+        process.environment = environment
+        let output = Pipe()
+        process.standardOutput = output
+        process.standardError = output
+        try process.run()
+        let text = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        process.waitUntilExit()
+        #expect(process.terminationStatus == 0, "\(text)")
+        let line = try #require(text.split(separator: "\n").first { $0.contains("swift run") }, "\(text)")
+        #expect(line.contains(#"DATABASE_URL="postgres://localhost:5432/demo" swift run --package-path . demo-server migrate --yes"#))
+        #expect(!text.contains("remote.example.invalid"))
+    }
 }
