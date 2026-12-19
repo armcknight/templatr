@@ -117,13 +117,16 @@ else
 	@$(MAKE) --no-print-directory supabase-db-init
 endif
 
+# In the fluent style, the server's migrate command gets DATABASE_URL as
+# SUPABASE_LOCAL_DATABASE_URL, not the remote database's connection string that
+# direnv exports, so that it migrates the local database only.
 ## supabase-db-migrate: run the migrations that the local database does not have yet
 supabase-db-migrate: supabase-style
 ifeq ($(SUPABASE_MIGRATION_STYLE),cli)
 	@mkdir -p $(SUPABASE_LOG_DIR); set -o pipefail; supabase migration up 2>&1 | tee $(SUPABASE_LOG_DIR)/supabase-db-migrate.log
 else
 	@test -n "$(SUPABASE_PRODUCT)" || { echo "Set SUPABASE_PRODUCT to the executable product that runs the migrations." >&2; exit 1; }
-	@mkdir -p $(SUPABASE_LOG_DIR); set -o pipefail; swift run --package-path $(SUPABASE_PACKAGE_PATH) $(SUPABASE_PRODUCT) $(SUPABASE_MIGRATE_ARGS) 2>&1 | tee $(SUPABASE_LOG_DIR)/supabase-db-migrate.log
+	@mkdir -p $(SUPABASE_LOG_DIR); set -o pipefail; DATABASE_URL="$(SUPABASE_LOCAL_DATABASE_URL)" swift run --package-path $(SUPABASE_PACKAGE_PATH) $(SUPABASE_PRODUCT) $(SUPABASE_MIGRATE_ARGS) 2>&1 | tee $(SUPABASE_LOG_DIR)/supabase-db-migrate.log
 endif
 
 # The test database is made the first time; to make it again, run
