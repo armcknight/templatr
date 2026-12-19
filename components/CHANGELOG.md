@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- supabase: in the fluent style, `supabase-db-migrate` (`make local-db migrate`, and `init` and `reset`, which run it) gives the server's `migrate` command `DATABASE_URL` as `SUPABASE_LOCAL_DATABASE_URL`, as `supabase-db-status` does, so that it no longer migrates the remote database whose connection string direnv exports. The supabase `CLAUDE.md` says so.
+
 ## [v4.0.0] 2026-12-19
 
 ### Changed
