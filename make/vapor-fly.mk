@@ -83,9 +83,14 @@ vapor-fly-serve-docker-down:
 # repository root, must therefore have its own ignore file — its .dockerignore,
 # or the ignorefile that fly.toml's [build] names — or files such as .envrc,
 # .env, .git and worktrees/ would go with it.
+# A context outside the repository root (git rev-parse --show-toplevel) is
+# always refused, with or without an ignore file.
 vapor-fly-build-context-check:
 	@context="$$(cd $(VAPOR_FLY_BUILD_CONTEXT) && pwd -P)"; server="$$(cd $(VAPOR_FLY_DIR) && pwd -P)"; \
 	case "$$context/" in "$$server/"*) exit 0 ;; esac; \
+	root="$$(git rev-parse --show-toplevel 2>/dev/null)" || { echo "The build context $(VAPOR_FLY_BUILD_CONTEXT) ($$context) reaches beyond $(VAPOR_FLY_DIR), which is not in a git repository." >&2; exit 1; }; \
+	root="$$(cd "$$root" && pwd -P)"; \
+	case "$$context/" in "$$root/"*) ;; *) echo "The build context $(VAPOR_FLY_BUILD_CONTEXT) ($$context) is outside the repository root $$root. It must be the root or a directory in it." >&2; exit 1 ;; esac; \
 	ignorefile="$$(sed -n '/^\[build\]/,/^\[/s/^[[:space:]]*ignorefile[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' $(VAPOR_FLY_DIR)/fly.toml | head -n 1)"; \
 	if [ -f "$$context/.dockerignore" ] || { [ -n "$$ignorefile" ] && [ -f "$(VAPOR_FLY_DIR)/$$ignorefile" ]; }; then exit 0; fi; \
 	echo "The build context $(VAPOR_FLY_BUILD_CONTEXT) ($$context) reaches beyond $(VAPOR_FLY_DIR), and it has no ignore file." >&2; \

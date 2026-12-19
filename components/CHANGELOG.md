@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- vapor-fly: `make vapor-fly-deploy` stops when `VAPOR_FLY_BUILD_CONTEXT` is outside the repository root (`git rev-parse --show-toplevel`), with or without an ignore file, as the armcknight/workflows build-context check does. The vapor-fly `CLAUDE.md` says so.
+
 ## [v3.4.0] 2026-12-18
 
 ### Added
