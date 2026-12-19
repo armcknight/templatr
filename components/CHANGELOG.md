@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- vapor-fly: the scaffold's `vapor-fly-ci.yml` builds the Docker image only on pushes to the default branch, not on pull requests (`docker-build: ${{ github.event_name != 'pull_request' }}`); existing projects can add the same line.
+- vapor-fly: the scaffold's `vapor-fly-ci.yml` no longer builds the Docker image (`docker-build: false`), which only a deploy builds now, on Fly's builder; existing projects can add the same line.
 
 ## [v3.4.1] 2026-12-18
 
