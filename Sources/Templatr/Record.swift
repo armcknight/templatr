@@ -8,6 +8,7 @@ import TOMLKit
 /// ```toml
 /// [components.apple-app]
 /// tag = "v1"
+/// release = "v1.1.0"
 ///
 /// [components.apple-app.inputs]
 /// bundle_id = "io.mcknight.babysittr"
@@ -22,14 +23,20 @@ public struct Record: Equatable, Sendable {
 
     public struct Entry: Codable, Equatable, Sendable {
         public var tag: String
+        /// The full release that the project last took at `tag`, such as
+        /// `v1.1.0` for `v1`: what the alias pointed at when `bootstrap` last
+        /// ran. `nil` when the record has none, which `check` reads as the
+        /// alias's first release.
+        public var release: String?
         public var inputs: [String: String]
         /// The component's scaffold files, by their paths in the project, that
         /// the project keeps as they are: the values the scaffold has and they
         /// do not are only reported, never added.
         public var keep: [String]
 
-        public init(tag: String, inputs: [String: String], keep: [String] = []) {
+        public init(tag: String, release: String? = nil, inputs: [String: String], keep: [String] = []) {
             self.tag = tag
+            self.release = release
             self.inputs = inputs
             self.keep = keep
         }
@@ -37,6 +44,7 @@ public struct Record: Equatable, Sendable {
         public init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
             tag = try container.decode(String.self, forKey: .tag)
+            release = try container.decodeIfPresent(String.self, forKey: .release)
             inputs = try container.decodeIfPresent([String: String].self, forKey: .inputs) ?? [:]
             keep = try container.decodeIfPresent([String].self, forKey: .keep) ?? []
         }
@@ -74,6 +82,9 @@ public struct Record: Equatable, Sendable {
         for name in components.keys.sorted() {
             let entry = components[name]!
             lines += ["", "[components.\(Self.key(name))]", "tag = \(Self.string(entry.tag))"]
+            if let release = entry.release {
+                lines.append("release = \(Self.string(release))")
+            }
             if !entry.keep.isEmpty {
                 lines.append("keep = [\(entry.keep.map(Self.string).joined(separator: ", "))]")
             }

@@ -84,7 +84,7 @@ public struct Bootstrapper: Sendable {
             }
             return ResolvedComponent(
                 component: component, tag: tag, values: values, inferred: inferred, missing: missing,
-                keep: Set(entry?.keep ?? [])
+                release: entry?.release, keep: Set(entry?.keep ?? [])
             )
         }
         return resolution
@@ -127,9 +127,17 @@ public struct Bootstrapper: Sendable {
             return result
         }
 
+        // The run rewrites the components' CLAUDE.md copies, and records the
+        // release that each tag points at now. The fragments and scripts are
+        // `make templates-update`'s, which is run before bootstrap to update.
+        for index in components.indices {
+            if let current = templates.releases?.release(at: components[index].tag) {
+                components[index].release = current
+            }
+        }
         func writeRecord() throws {
             let record = Record(components: Dictionary(components.map {
-                ($0.component.name, Record.Entry(tag: $0.tag, inputs: $0.values, keep: $0.keep.sorted()))
+                ($0.component.name, Record.Entry(tag: $0.tag, release: $0.release, inputs: $0.values, keep: $0.keep.sorted()))
             }) { first, _ in first })
             try write(record.toml(), to: Record.fileName, in: repository, result: &result)
         }
@@ -206,8 +214,9 @@ public struct Bootstrapper: Sendable {
     /// What `repository` still needs, without changing anything: the values
     /// that its copies of scaffold files are missing, the steps' checks,
     /// missing secrets by name, secrets due for a new value,
-    /// certificates near their expiry, components behind the newest alias, and
-    /// README links that no longer resolve. `answers` win over the recorded
+    /// certificates near their expiry, components behind the newest alias,
+    /// templates behind the release their alias points at, and README links
+    /// that no longer resolve. `answers` win over the recorded
     /// and inferred input values for this run only, as the `--private` flag.
     public func check(repository: URL, answers: [String: [String: String]] = [:]) async throws -> Report {
         let repository = repository.standardizedFileURL
@@ -265,7 +274,76 @@ public struct Bootstrapper: Sendable {
                 report.oldTags.append(OldTag(component: resolved.component.name, tag: resolved.tag, newest: newest))
             }
         }
+        report.behindReleases = behindReleases(components, in: repository)
         report.brokenLinks = await brokenLinks(in: repository)
+    }
+
+    /// The components whose templates are behind the release their tag
+    /// points at: the recorded release is older, or a file that the project
+    /// downloads or copies at the tag differs from the file there. Nothing is
+    /// compared when the checkout's tags were not read.
+    private func behindReleases(_ components: [ResolvedComponent], in repository: URL) -> [BehindRelease] {
+        guard let releases = templates.releases else { return [] }
+        return components.compactMap { resolved in
+            let name = resolved.component.name
+            let tag = resolved.tag
+            let recorded = resolved.release ?? (Version.isAlias(tag) ? releases.first(of: tag) : tag)
+            guard let current = releases.release(at: tag) else {
+                let problem = releases.commits[tag] == nil
+                    ? "The templatr checkout has no tag \(tag), so its files were not compared."
+                    : "No release in the templatr checkout is at \(tag), so its files were not compared."
+                return BehindRelease(component: name, tag: tag, recorded: recorded, current: nil, files: [], problem: problem)
+            }
+            let files = changedTemplates(of: resolved.component, at: tag, in: repository)
+            let behind = recorded.map { Version.isOlder($0, current) } ?? false
+            guard behind || !files.isEmpty else { return nil }
+            return BehindRelease(component: name, tag: tag, recorded: recorded, current: current, files: files)
+        }
+    }
+
+    /// The files of `component` that the project has downloaded or copied,
+    /// by path in the project, whose contents differ from the files at `tag`
+    /// or that `tag` no longer has: its Makefile fragment,
+    /// `.templatr/make/<name>.mk`, from `make/<name>.mk`; the scripts and
+    /// templates that the fragment downloads next to it, in
+    /// `.templatr/make/<name>/`, from a directory of the component, such as
+    /// `bin/` or `cloudformation/`; and its CLAUDE.md copy. A file that the
+    /// project does not have is not compared: it is downloaded on first use.
+    private func changedTemplates(of component: Component, at tag: String, in repository: URL) -> [String] {
+        let name = component.name
+        let manager = FileManager.default
+        var pairs: [(path: String, source: String?)] = []
+        let fragment = ".templatr/make/\(name).mk"
+        if manager.fileExists(atPath: repository.appending(path: fragment).path) {
+            pairs.append((fragment, "make/\(name).mk"))
+        }
+        let downloads = ".templatr/make/\(name)"
+        let downloaded = ((try? manager.contentsOfDirectory(atPath: repository.appending(path: downloads).path)) ?? [])
+            .filter { file in
+                var isDirectory: ObjCBool = false
+                let path = repository.appending(path: "\(downloads)/\(file)").path
+                return !file.hasPrefix(".") && manager.fileExists(atPath: path, isDirectory: &isDirectory) && !isDirectory.boolValue
+            }.sorted()
+        if !downloaded.isEmpty {
+            // components/<name>/<directory>/<file>, outside the scaffold.
+            let sources = templates.files(in: "components/\(name)/", at: tag, runner: services.runner).filter {
+                let parts = $0.split(separator: "/")
+                return parts.count == 4 && parts[2] != "scaffold"
+            }
+            for file in downloaded {
+                pairs.append(("\(downloads)/\(file)", sources.first { $0.hasSuffix("/\(file)") }))
+            }
+        }
+        let claude = Self.vendoredClaudePath(name)
+        if manager.fileExists(atPath: repository.appending(path: claude).path) {
+            pairs.append((claude, "components/\(name)/CLAUDE.md"))
+        }
+        return pairs.filter { path, source in
+            guard let source, let expected = templates.contents(of: source, at: tag, runner: services.runner) else {
+                return true
+            }
+            return (try? Data(contentsOf: repository.appending(path: path))) != expected
+        }.map(\.path)
     }
 
     /// The scaffold paths that more than one component has, with those
@@ -687,6 +765,9 @@ public struct ResolvedComponent: Sendable {
     public var inferred: [String: String]
     /// Inputs with no value, to ask for.
     public var missing: [Input]
+    /// The full release that the record says the project last took, such as
+    /// `v1.1.0`; `bootstrap` sets it to the release the tag points at now.
+    public var release: String? = nil
     /// The scaffold files that the record's `keep` lists, which the project
     /// keeps as they are.
     public var keep: Set<String> = []

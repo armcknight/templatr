@@ -35,6 +35,10 @@ public struct Report: Codable, Equatable, Sendable {
     public var certificateExpiries: [CertificateExpiry] = []
     /// Components pinned to an older major version than the newest alias.
     public var oldTags: [OldTag] = []
+    /// Components whose templates are behind the release their alias points
+    /// at: the release recorded is older, or a downloaded or copied file
+    /// differs from the file at the alias.
+    public var behindReleases: [BehindRelease] = []
     /// Links in README.md that no longer resolve.
     public var brokenLinks: [BrokenLink] = []
     /// Values that a component's scaffold file has and the project's copy of
@@ -51,7 +55,8 @@ public struct Report: Codable, Equatable, Sendable {
     public var isClean: Bool {
         newComponents.isEmpty && unknownComponents.isEmpty && missingInputs.isEmpty && failedSteps.isEmpty
             && blockedSteps.isEmpty && humanSteps.isEmpty && missingSecrets.isEmpty && expiries.isEmpty
-            && certificateExpiries.isEmpty && oldTags.isEmpty && brokenLinks.isEmpty && missingScaffoldValues.isEmpty
+            && certificateExpiries.isEmpty && oldTags.isEmpty && behindReleases.isEmpty && brokenLinks.isEmpty
+            && missingScaffoldValues.isEmpty
             && errors.isEmpty
     }
 
@@ -149,6 +154,36 @@ public struct OldTag: Codable, Equatable, Sendable {
     public var component: String
     public var tag: String
     public var newest: String
+}
+
+public struct BehindRelease: Codable, Equatable, Sendable {
+    /// The command that updates the templates and records the new release.
+    public static let fix = "make templates-update && templatr bootstrap"
+
+    public var component: String
+    /// The alias the component is pinned to, such as `v1`.
+    public var tag: String
+    /// The release that `.templatr.toml` records, or the alias's first
+    /// release when it records none.
+    public var recorded: String?
+    /// The release that the alias points at, such as `v1.1.0`. `nil` when the
+    /// templatr checkout has no such tag, or no release at it: then `problem`
+    /// says so, and nothing was compared.
+    public var current: String?
+    /// The downloaded and copied files, by path in the project, whose
+    /// contents differ from the files at the alias.
+    public var files: [String]
+    /// Why the component could not be compared.
+    public var problem: String?
+
+    public init(component: String, tag: String, recorded: String?, current: String?, files: [String], problem: String? = nil) {
+        self.component = component
+        self.tag = tag
+        self.recorded = recorded
+        self.current = current
+        self.files = files
+        self.problem = problem
+    }
 }
 
 public struct BrokenLink: Codable, Equatable, Sendable {

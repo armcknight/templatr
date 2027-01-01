@@ -260,6 +260,15 @@ struct TemplatrCommand: AsyncParsableCommand {
             "\($0.component)/\($0.id): \($0.name), expires \(dates.string(from: $0.expires))\($0.twoFactor ? " (renewing needs two-factor)" : "")\n    \($0.text)"
         })
         section("Components behind the newest alias:", report.oldTags.map { "\($0.component) at \($0.tag); the newest is \($0.newest)" })
+        section("Templates behind their release (update them with `\(BehindRelease.fix)`):", report.behindReleases.map { behind in
+            if let problem = behind.problem {
+                return "\(behind.component) at \(behind.tag): \(problem)"
+            }
+            var text = "\(behind.component) at \(behind.tag): recorded \(behind.recorded ?? "no release"), "
+                + "\(behind.tag) is \(behind.current ?? "no release")"
+            for file in behind.files { text += "\n    \(file) differs" }
+            return text
+        })
         section("Broken links:", report.brokenLinks.map { "\($0.file): \($0.link)" })
         section("Scaffold values a project is missing:", report.missingScaffoldValues.map {
             "\($0.file): \($0.name)" + ($0.kept ? " (the file is kept, so bootstrap does not add it)" : "")
