@@ -8,6 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `templatr check` reports, under "Templates behind their release" and in the JSON's `behindReleases`, each component whose recorded release or downloaded and copied files are behind the release its alias points at, at any level.
+- `templatr bootstrap` records in `.templatr.toml` the full release that each component's tag points at, such as `release = "v1.1.0"`.
+
+### Changed
+
+- `templatr bootstrap` and `check` fetch the `v` tags of a templatr checkout given with `--templates`, or of the checkout a build is made from, with `--force`, so that a moved alias names its new release.
+
 ## [2.3.0] 2026-12-15
 
 ### Added

@@ -12,27 +12,82 @@ public struct Templates: Sendable {
     /// behind the newest one. The full tags, such as `v1.0.1`, are not here:
     /// a project pinned to `v1` gets them through the alias.
     public var tags: [String]
+    /// The commits of the checkout's `v` tags, to find the full release that
+    /// an alias points at and the files a project should have at it. `nil`
+    /// when they were not read, as for a checkout that is not a git
+    /// repository: then nothing is compared.
+    public var releases: Releases?
 
     public static let repository = "armcknight/templatr"
     public static let url = "https://github.com/\(repository)"
 
-    public init(root: URL, tag: String, tags: [String]) {
+    public init(root: URL, tag: String, tags: [String], releases: Releases? = nil) {
         self.root = root.standardizedFileURL
         self.tag = tag
         self.tags = tags
+        self.releases = releases
     }
 
     /// The checkout at `root`, with its aliases from git. `tag` defaults to
     /// its newest alias; a full tag, such as `v1.0.1`, may be given.
+    ///
+    /// The `v` tags are fetched from `origin` first, with `--force`, so that
+    /// an alias that a release moved, such as `v1`, names the release it now
+    /// points at. A fetch that fails, as without a network or an `origin`, is
+    /// not an error: the tags stay as they are.
     /// - Throws: `TemplatrError` when there is no alias and no tag is given.
     public static func checkout(at root: URL, tag: String?, runner: any CommandRunner) throws -> Templates {
-        let result = try? runner.run(["git", "-C", root.path, "tag", "--list", "v*"], input: nil, in: nil)
-        let tags = (result?.succeeded ?? false)
-            ? result!.text.split(whereSeparator: \.isNewline).map(String.init).filter(Version.isAlias) : []
+        _ = try? runner.run(
+            ["git", "-C", root.path, "fetch", "--quiet", "--force", "origin", "refs/tags/v*:refs/tags/v*"], input: nil, in: nil
+        )
+        return try read(at: root, tag: tag, runner: runner)
+    }
+
+    /// The checkout at `root` as its tags are now, without fetching them.
+    private static func read(at root: URL, tag: String?, runner: any CommandRunner) throws -> Templates {
+        // Each line is a tag, its object, and for an annotated tag the commit
+        // it points at.
+        let result = try? runner.run(
+            ["git", "-C", root.path, "tag", "--list", "v*", "--format=%(refname:strip=2) %(objectname) %(*objectname)"],
+            input: nil, in: nil
+        )
+        var names: [String] = []
+        var releases: Releases?
+        if let result, result.succeeded {
+            var commits: [String: String] = [:]
+            for line in result.text.split(whereSeparator: \.isNewline) {
+                let fields = line.split(separator: " ").map(String.init)
+                guard let name = fields.first else { continue }
+                names.append(name)
+                if let commit = fields.last, fields.count > 1 {
+                    commits[name] = commit
+                }
+            }
+            releases = Releases(commits: commits)
+        }
+        let tags = names.filter(Version.isAlias)
         guard let tag = tag ?? Version.newest(of: tags) else {
             throw TemplatrError("\(root.path) has no v<major> tag, such as v1, to pin components to; give one with --tag")
         }
-        return Templates(root: root, tag: tag, tags: tags)
+        return Templates(root: root, tag: tag, tags: tags, releases: releases)
+    }
+
+    /// The contents of `path` at `tag`, or `nil` when the tag does not have
+    /// the file or git cannot read it.
+    func contents(of path: String, at tag: String, runner: any CommandRunner) -> Data? {
+        guard let result = try? runner.run(["git", "-C", root.path, "show", "\(tag):\(path)"], input: nil, in: nil),
+              result.succeeded
+        else { return nil }
+        return result.output
+    }
+
+    /// The paths of the files under `directory` at `tag`.
+    func files(in directory: String, at tag: String, runner: any CommandRunner) -> [String] {
+        guard let result = try? runner.run(
+            ["git", "-C", root.path, "ls-tree", "-r", "--name-only", tag, "--", directory], input: nil, in: nil
+        ), result.succeeded
+        else { return [] }
+        return result.text.split(whereSeparator: \.isNewline).map(String.init)
     }
 
     /// A clone of the templatr repository that the command keeps for itself,
@@ -56,7 +111,7 @@ public struct Templates: Sendable {
         }
         // --force moves an alias, such as v1, to the release it now names.
         _ = try? git(["-C", directory.path, "fetch", "--quiet", "--force", "--tags", "origin"])
-        let templates = try checkout(at: directory, tag: tag, runner: runner)
+        let templates = try read(at: directory, tag: tag, runner: runner)
         let checkout = try git(["-C", directory.path, "checkout", "--quiet", "--detach", templates.tag])
         guard checkout.succeeded else {
             throw TemplatrError("could not check out \(templates.tag) in \(directory.path): \(checkout.transcript)")
@@ -175,5 +230,51 @@ enum Version {
     /// The newest alias in `tags`.
     static func newest(of tags: [String]) -> String? {
         tags.filter(isAlias).max { parts($0)![0] < parts($1)![0] }
+    }
+
+    /// Whether `tag` is a full release, such as `v1.1.0`: not an alias, and
+    /// not a release candidate.
+    static func isRelease(_ tag: String) -> Bool {
+        (parts(tag)?.count ?? 0) > 1
+    }
+
+    /// Whether `tag` is an older version than `other`: `v1.0.0` is older than
+    /// `v1.1.0`, and `v1.1` is the same as `v1.1.0`.
+    static func isOlder(_ tag: String, _ other: String) -> Bool {
+        guard let left = parts(tag), let right = parts(other) else { return false }
+        for index in 0..<max(left.count, right.count) {
+            let a = index < left.count ? left[index] : 0
+            let b = index < right.count ? right[index] : 0
+            if a != b { return a < b }
+        }
+        return false
+    }
+}
+
+/// The commits of a templatr checkout's `v` tags: which full release an alias
+/// points at.
+public struct Releases: Equatable, Sendable {
+    /// Each tag's commit, by tag.
+    public var commits: [String: String]
+
+    public init(commits: [String: String]) {
+        self.commits = commits
+    }
+
+    /// The newest full release at the commit that `tag` names, such as
+    /// `v1.1.0` for `v1` after the v1.1.0 release moved it, or `nil` when the
+    /// checkout has no such tag or no release there.
+    public func release(at tag: String) -> String? {
+        guard let commit = commits[tag] else { return nil }
+        return commits.filter { $0.value == commit && Version.isRelease($0.key) }.keys
+            .max { Version.isOlder($0, $1) || (!Version.isOlder($1, $0) && $0 < $1) }
+    }
+
+    /// The first full release of `alias`'s major version, such as `v1.0.0`
+    /// for `v1`: the release of a project that records none.
+    public func first(of alias: String) -> String? {
+        guard let major = Version.parts(alias)?.first else { return nil }
+        return commits.keys.filter { Version.isRelease($0) && Version.parts($0)?.first == major }
+            .min { Version.isOlder($0, $1) || (!Version.isOlder($1, $0) && $0 < $1) }
     }
 }
