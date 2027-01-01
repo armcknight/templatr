@@ -1,0 +1,45 @@
+#!/bin/sh
+# Usage: new-supabase-config <project_name> <pg_version>
+#
+# Writes a new database's Supabase CLI project in the current directory, which
+# is supabase/: config.toml, with the local stack named from <project_name> and
+# Postgres <pg_version>, and an empty migrations/ that git keeps. It is for the
+# cli migration style, where `supabase db push` applies migrations/.
+#
+# It changes no file that exists. config.toml comes from the template in
+# ../files/, where each @NAME@ placeholder is replaced with its value. It is
+# written here, not with `supabase init`, whose files differ from one CLI
+# version to the next: CLI 3 writes config.jsonc, which the component does not
+# read.
+
+templates="$(cd "$(dirname "$0")/../files" && pwd)" || exit 1
+
+if [ "$#" -ne 2 ]; then
+  echo "Usage: new-supabase-config <project_name> <pg_version>" >&2
+  exit 2
+fi
+
+# The local stack's containers are named with it: only letters, digits, '_'
+# and '-'.
+project_id="$(printf '%s' "$1" | tr -c 'A-Za-z0-9_-' '-')"
+pg_version="$2"
+
+if [ -z "$project_id" ]; then
+  echo "No project name." >&2
+  exit 2
+fi
+case "$pg_version" in
+  '' | *[!0-9]*)
+    echo "The Postgres version, $pg_version, is not a major version such as 17." >&2
+    exit 2
+    ;;
+esac
+
+if [ ! -e config.toml ] && [ ! -e config.jsonc ]; then
+  sed -e "s/@PROJECT_ID@/$project_id/" -e "s/@PG_VERSION@/$pg_version/" "$templates/config.toml" > config.toml || exit 1
+fi
+
+mkdir -p migrations || exit 1
+if [ -z "$(ls -A migrations)" ]; then
+  : > migrations/.gitkeep
+fi

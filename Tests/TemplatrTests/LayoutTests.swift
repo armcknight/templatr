@@ -261,12 +261,67 @@ func makeLayoutTemplates() throws -> Directory {
         #expect(resolution.newComponents == ["base", "web"])
     }
 
+    /// A new project: a repository with only a README, whose components are
+    /// named with `--with`.
+    @Test func selectedComponentsAreUsedInARepositoryWithOnlyAReadme() async throws {
+        let empty = try Directory()
+        try empty.write("README.md", "# New\n")
+        let resolution = try bootstrapper.resolve(repository: empty.root, answers: [:], selected: ["web"])
+        #expect(resolution.components.map(\.component.name) == ["base", "web"])
+        #expect(resolution.components.last?.missing.map(\.name) == ["app"])
+
+        let result = try await bootstrapper.bootstrap(
+            repository: empty.root,
+            options: BootstrapOptions(
+                answers: ["web": ["app": "new-web"]], links: [], setSecret: setEverySecret, components: ["web"]
+            )
+        )
+        #expect(result.report.errors.isEmpty)
+        #expect(result.fixedSteps == ["web/made-here"])
+        #expect(empty.read("web/README.md") == "# new-web\n")
+        #expect(empty.read("web/made-here") != nil)
+        let record = try #require(try Record.read(in: empty.root))
+        #expect(record.components.keys.sorted() == ["base", "web"])
+        #expect(record.components["web"]?.inputs == ["app": "new-web"])
+
+        // Later runs read the record, without --with.
+        let again = try bootstrapper.resolve(repository: empty.root, answers: [:])
+        #expect(again.components.map(\.component.name) == ["base", "web"])
+    }
+
+    @Test func aSelectedComponentIsAddedToTheRecord() throws {
+        try project.write(Record.fileName, """
+            [components.base]
+            tag = "v1"
+
+            [components.web]
+            tag = "v1"
+
+            """)
+        let resolution = try bootstrapper.resolve(repository: project.root, answers: [:], selected: ["api"])
+        #expect(resolution.components.map(\.component.name) == ["base", "api", "web"])
+        #expect(resolution.newComponents.isEmpty)
+    }
+
+    @Test func detectedAndSelectedComponentsAreEachUsedOneTime() throws {
+        let resolution = try bootstrapper.resolve(repository: project.root, answers: [:], selected: ["api", "base"])
+        #expect(resolution.components.map(\.component.name) == ["base", "api", "web"])
+    }
+
+    @Test func anUnknownSelectedComponentIsAnError() throws {
+        #expect {
+            try bootstrapper.resolve(repository: project.root, answers: [:], selected: ["api", "nope"])
+        } throws: { error in
+            "\(error)".contains("no component nope") && "\(error)".contains("Its components are api, base, web.")
+        }
+    }
+
     @Test func theBaseComponentAloneIsNoMatch() async throws {
         let empty = try Directory()
         let result = try await bootstrapper.bootstrap(
             repository: empty.root, options: BootstrapOptions(answers: [:], links: [], setSecret: setEverySecret)
         )
-        #expect(result.report.errors == ["No component matches this repository."])
+        #expect(result.report.errors == ["No component matches this repository. For a new project, name its components with `templatr bootstrap --with`."])
     }
 
     @Test func markedSectionsGoBeforeALine() {

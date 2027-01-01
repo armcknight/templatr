@@ -107,6 +107,27 @@ struct TemplatrCommand: AsyncParsableCommand {
         )
         var links: [Link] = []
 
+        @Option(
+            name: .customLong("with"),
+            help: ArgumentHelp(
+                """
+                    Components to use whether or not they are detected, separated by commas, such as \
+                    apple-app,vapor-fly,supabase for a new project in a repository that has only a README. \
+                    Their steps make the project's files that detection would find. They are recorded in \
+                    .templatr.toml with the others.
+                    """,
+                valueName: "components"
+            ),
+            transform: Bootstrap.components
+        )
+        var components: [String] = []
+
+        static func components(_ value: String) throws -> [String] {
+            let names = value.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            guard !names.isEmpty else { throw ValidationError("--with needs one or more component names") }
+            return names
+        }
+
         static func link(_ value: String) throws -> Link {
             guard let equals = value.firstIndex(of: "=") else {
                 throw ValidationError("--link needs TITLE=URL, not '\(value)'")
@@ -118,7 +139,8 @@ struct TemplatrCommand: AsyncParsableCommand {
             try await TemplatrCommand.finish {
                 let bootstrapper = try options.bootstrapper(services: .system())
                 return try await TemplatrCommand.bootstrap(
-                    bootstrapper, repository: options.repositoryURL, answers: options.answers, yes: yes, links: links
+                    bootstrapper, repository: options.repositoryURL, answers: options.answers, yes: yes, links: links,
+                    components: components
                 )
             }
         }
@@ -171,10 +193,11 @@ struct TemplatrCommand: AsyncParsableCommand {
     }
 
     static func bootstrap(
-        _ bootstrapper: Bootstrapper, repository: URL, answers given: [String: [String: String]], yes: Bool, links: [Link]
+        _ bootstrapper: Bootstrapper, repository: URL, answers given: [String: [String: String]], yes: Bool, links: [Link],
+        components: [String]
     ) async throws -> Report {
         let interactive = isatty(STDIN_FILENO) == 1 && !yes
-        let resolution = try bootstrapper.resolve(repository: repository, answers: given)
+        let resolution = try bootstrapper.resolve(repository: repository, answers: given, selected: components)
         var answers = given
 
         for resolved in resolution.components where interactive {
@@ -210,7 +233,8 @@ struct TemplatrCommand: AsyncParsableCommand {
             return ["y", "yes"].contains(answer?.lowercased() ?? "")
         }
         let result = try await bootstrapper.bootstrap(
-            repository: repository, options: BootstrapOptions(answers: answers, links: links, setSecret: setSecret)
+            repository: repository,
+            options: BootstrapOptions(answers: answers, links: links, setSecret: setSecret, components: components)
         )
 
         for path in result.copiedFiles { print("Copied \(path)") }

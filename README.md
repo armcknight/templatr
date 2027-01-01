@@ -31,6 +31,8 @@ components/<name>/CLAUDE.md        conventions for agents, included by projects
 components/<name>/bin/             scripts the manifest's steps run
 components/apple-app/match-certificates/  the Swift package that bin/list-match-certificates builds and runs
 components/apple-app/xcodegen/     the templates of the files that bin/new-xcodegen-spec writes
+components/vapor-fly/package/      the templates of the files that bin/new-vapor-package writes
+components/supabase/files/         the template of the config.toml that bin/new-supabase-config writes
 components/static-site/cloudformation/  the stacks that host a site and redirect old domains to it, with their functions
 .github/workflows/ci.yml           this repository's own CI
 fastlane/                          shared lanes, imported with import_from_git
@@ -82,6 +84,7 @@ The `templatr` command has releases of its own, with three-part tags without the
 | [make/vapor-fly.mk](make/vapor-fly.mk) | make | vapor-fly | The `vapor-fly-init`, `vapor-fly-build`, `vapor-fly-serve`, `vapor-fly-serve-docker`, `vapor-fly-deploy` and `vapor-fly-status` targets, which `server/component.mk` runs as `make server <command>`. |
 | [components/vapor-fly/scaffold/server/Brewfile](components/vapor-fly/scaffold/server/Brewfile) | brewfile | vapor-fly | The tools the Makefile targets use. |
 | [components/vapor-fly/bin/check-fly-config](components/vapor-fly/bin/check-fly-config) | script | vapor-fly | Checks that `fly.toml` names the app, forces HTTPS, scales to zero and has the health check. |
+| [components/vapor-fly/bin/new-vapor-package](components/vapor-fly/bin/new-vapor-package) | script | vapor-fly | Writes a new server's Swift package in `server/` for its `swift-package` step: `Package.swift`, with the `product` input as its executable product and Vapor, the `App` target with the health check at `health_check_path`, which answers with `GIT_SHA`, and a test of it, then resolves `Package.resolved`. It fills in the templates in [components/vapor-fly/package](components/vapor-fly/package). A server that has a `Package.swift` already passes the step's check, and nothing is written. |
 | [components/vapor-fly/bin/check-fly-secrets](components/vapor-fly/bin/check-fly-secrets) | script | vapor-fly, supabase | Checks that the Fly app has each runtime secret, by name. |
 | [armcknight/workflows: swift-package-ci.yml](https://github.com/armcknight/workflows/blob/4/.github/workflows/swift-package-ci.yml) | workflow | swift-cli | Builds and tests the package on macOS on each pull request. |
 | [armcknight/workflows: swiftpm-cask-release.yml](https://github.com/armcknight/workflows/blob/4/.github/workflows/swiftpm-cask-release.yml) | workflow | swift-cli | On a version tag, builds the binaries, checks the tag against the version, signs and notarizes them, and ships them to the cask in armcknight/homebrew-tools. |
@@ -96,6 +99,7 @@ The `templatr` command has releases of its own, with three-part tags without the
 | [components/supabase/scaffold/supabase/Brewfile](components/supabase/scaffold/supabase/Brewfile) | brewfile | supabase | The tools the Makefile targets and the tools step use: the Supabase CLI, Postgres at `pg_version`, OpenSSL 3 and jq. |
 | [components/supabase/bin/check-supabase-project](components/supabase/bin/check-supabase-project) | script | supabase | Checks that the Supabase CLI can see the project. |
 | [components/supabase/bin/create-supabase-project](components/supabase/bin/create-supabase-project) | script | supabase | Makes the Supabase project, unless the CLI can see one with its name, and writes its reference ID to `supabase/.temp/project-ref`. |
+| [components/supabase/bin/new-supabase-config](components/supabase/bin/new-supabase-config) | script | supabase | Writes a new database's Supabase CLI project in `supabase/` for its `cli-project` step, in the cli style: `config.toml`, from [components/supabase/files/config.toml](components/supabase/files/config.toml), with the local stack named from `project_name` and Postgres at `pg_version`, and an empty `migrations/`. It never changes a file that exists. |
 | [components/supabase/bin/supabase-ca](components/supabase/bin/supabase-ca) | script | supabase | Downloads the database's root CA certificate and verifies the database's TLS certificate against it. |
 | [components/supabase/bin/db-snapshot](components/supabase/bin/db-snapshot) | script | supabase | Writes a database's tables, columns, row counts and applied migrations as JSON. |
 | [components/supabase/bin/db-snapshot-diff](components/supabase/bin/db-snapshot-diff) | script | supabase | Compares two snapshots, and exits 1 when the databases differ. |
@@ -368,7 +372,7 @@ swift run templatr check ~/Code/babysittr
 
 ### `templatr bootstrap [<repository>]`
 
-1. **Which components.** On the first run it matches each component's `detect` rules against the files in its directory, or the repository's for a rule with `root = true`; it can find more than one, and the base component comes with them. It reads each input from where its `infer` says, then shows the values it found to confirm, and asks for the ones it did not find. Leave an answer empty to skip it: the steps and scaffold files that need it wait for a later run.
+1. **Which components.** On the first run it matches each component's `detect` rules against the files in its directory, or the repository's for a rule with `root = true`; it can find more than one, and the base component comes with them. It reads each input from where its `infer` says, then shows the values it found to confirm, and asks for the ones it did not find. Leave an answer empty to skip it: the steps and scaffold files that need it wait for a later run. `--with` names components to use whether or not they are detected, as for a new project; see [A new project](#a-new-project).
 2. **The record.** It writes `.templatr.toml` at the repository's root: each component, the tag it is pinned to, the full release that the tag points at now, and its inputs. Later runs read it instead of detecting again, and a change made to it by hand wins. A component that detection finds later, such as a watch app added to the project, is reported, not added: add it to the file to use it. A record without `release` is read as at the alias's first release, such as `v1.0.0`.
 
    ```toml
@@ -387,7 +391,23 @@ swift run templatr check ~/Code/babysittr
 
 It then reports what is left, as `check` does. Running it again changes nothing that is already done.
 
-Options: `--yes` accepts the inputs found and sets missing secrets without asking; without a terminal, nothing is asked, and secrets are set only with `--yes`. `--link TITLE=URL`, which can be given more than one time, adds a link to the README section, such as the project's spec document; the linear-workspace component links the Linear workspace itself. `--tag TAG` is the tag new components are pinned to, the checkout's newest alias, such as `v1`, by default (a full tag, such as `v1.0.1`, can be given), and `--templates DIR` another checkout of this repository. `--private` says that the GitHub repository stays private on purpose: it records the github-repo component's `private` input as `true` in `.templatr.toml`, and then a private repository on GitHub's free plan, which has no rulesets, is not reported as a step for a person. `--no-private` records `false`. Without either, a repository is public, or keeps what `.templatr.toml` has.
+Options: `--yes` accepts the inputs found and sets missing secrets without asking; without a terminal, nothing is asked, and secrets are set only with `--yes`. `--link TITLE=URL`, which can be given more than one time, adds a link to the README section, such as the project's spec document; the linear-workspace component links the Linear workspace itself. `--tag TAG` is the tag new components are pinned to, the checkout's newest alias, such as `v1`, by default (a full tag, such as `v1.0.1`, can be given), and `--templates DIR` another checkout of this repository. `--with COMPONENTS` names components to use whether or not they are detected, separated by commas; with a record, they are added to it. `--private` says that the GitHub repository stays private on purpose: it records the github-repo component's `private` input as `true` in `.templatr.toml`, and then a private repository on GitHub's free plan, which has no rulesets, is not reported as a step for a person. `--no-private` records `false`. Without either, a repository is public, or keeps what `.templatr.toml` has.
+
+#### A new project
+
+A repository that has only a README has no files that a component's `detect` rules find. `--with` names its components, separated by commas, and the base component comes with them:
+
+```sh
+templatr bootstrap --with apple-app,vapor-fly,supabase
+```
+
+They are recorded in `.templatr.toml`, and later runs read it, as for a project whose components were detected. The inputs that nothing in an empty repository gives, such as apple-app's `app_name`, `bundle_id` and `team_id`, vapor-fly's `product`, `fly_app` and `swift_version`, and supabase's `migration_style` and `project_name`, are asked for. A step of each component then makes the project's own files, as it would for any project that lacks them, and changes no file that exists:
+
+* apple-app's `xcode-project` step writes the XcodeGen spec, `apple/project.yml`, with an app, a test and the xcconfig, with [new-xcodegen-spec](components/apple-app/bin/new-xcodegen-spec). `xcodegen` makes the Xcode project from it before each build.
+* vapor-fly's `swift-package` step writes `server/Package.swift`, a Vapor app in `server/Sources/App` with the health check at `health_check_path`, and a test, with [new-vapor-package](components/vapor-fly/bin/new-vapor-package). `swift build` in `server/` builds it.
+* supabase's `cli-project` step, in the cli style, writes `supabase/config.toml` and an empty `supabase/migrations/`, with [new-supabase-config](components/supabase/bin/new-supabase-config); its `supabase-project` step makes the Supabase project.
+
+The scaffolds, the other steps and the secrets then apply as for an existing project, and `templatr check` reports what is left: the steps a person does and the secrets.
 
 ### `templatr check [<repository>] [--json] [--private]`
 

@@ -28,11 +28,23 @@ public struct Bootstrapper: Sendable {
 
     /// Which components `repository` uses and their inputs, without changing
     /// anything. `answers` are input values by component and input name, which
-    /// win over recorded and inferred ones.
-    public func resolve(repository: URL, answers: [String: [String: String]]) throws -> Resolution {
+    /// win over recorded and inferred ones. `selected` names components to use
+    /// whether or not they are detected, such as those of a new project in a
+    /// repository that has only a README: they are added to those detected, or
+    /// to those recorded.
+    public func resolve(
+        repository: URL, answers: [String: [String: String]], selected: [String] = []
+    ) throws -> Resolution {
         let repository = repository.standardizedFileURL
         let catalog = try templates.components()
         let byName = Dictionary(catalog.map { ($0.name, $0) }) { first, _ in first }
+        let unknown = selected.filter { byName[$0] == nil }
+        guard unknown.isEmpty else {
+            throw TemplatrError(
+                "The templatr checkout has no component \(unknown.joined(separator: ", ")). "
+                    + "Its components are \(catalog.map(\.name).joined(separator: ", "))."
+            )
+        }
         // Each component's rules read the files in its own directory, or the
         // repository's for a rule with root = true.
         var cache: [URL: RepositoryFiles] = [:]
@@ -45,22 +57,27 @@ public struct Bootstrapper: Sendable {
         func files(of component: Component) -> ComponentFiles {
             ComponentFiles(own: files(at: component.root(in: repository)), repository: files(at: repository))
         }
-        var detected = catalog.filter { component in
+        // The components in `names`, the base components first, each group in
+        // the catalog's order.
+        func ordered(_ names: Set<String>) -> [String] {
+            catalog.filter { $0.manifest.base && names.contains($0.name) }.map(\.name)
+                + catalog.filter { !$0.manifest.base && names.contains($0.name) }.map(\.name)
+        }
+        let chosen = Set(selected)
+        let bases = Set(catalog.filter(\.manifest.base).map(\.name))
+        let detected = catalog.filter { component in
             component.manifest.detect.map { $0.matches(files(of: component)) } ?? false
         }.map(\.name)
         // The base components come with any other, first.
-        if !detected.isEmpty {
-            detected = catalog.filter(\.manifest.base).map(\.name) + detected
-        }
+        let found = detected.isEmpty ? [] : ordered(Set(detected).union(bases))
         let record = try Record.read(in: repository)
 
-        var names = detected
+        var names = chosen.isEmpty ? found : ordered(Set(found).union(chosen).union(bases))
         var resolution = Resolution(recorded: record != nil, components: [], newComponents: [], unknownComponents: [])
         if let record {
-            let recorded = record.components.keys.sorted().filter { byName[$0] != nil }
-            names = recorded.filter { byName[$0]!.manifest.base } + recorded.filter { !byName[$0]!.manifest.base }
+            names = ordered(Set(record.components.keys.filter { byName[$0] != nil }).union(chosen))
             resolution.unknownComponents = record.components.keys.sorted().filter { byName[$0] == nil }
-            resolution.newComponents = detected.filter { record.components[$0] == nil }
+            resolution.newComponents = found.filter { record.components[$0] == nil && !chosen.contains($0) }
         }
 
         resolution.components = names.map { name in
@@ -114,14 +131,16 @@ public struct Bootstrapper: Sendable {
     /// CLAUDE.md imports. Returns what it did and what is left.
     public func bootstrap(repository: URL, options: BootstrapOptions) async throws -> BootstrapResult {
         let repository = repository.standardizedFileURL
-        let resolution = try resolve(repository: repository, answers: options.answers)
+        let resolution = try resolve(repository: repository, answers: options.answers, selected: options.components)
         var result = BootstrapResult()
         var report = Report()
         start(&report, resolution)
         var components = resolution.components
 
         if components.isEmpty && !resolution.recorded {
-            report.errors.append("No component matches this repository.")
+            report.errors.append(
+                "No component matches this repository. For a new project, name its components with `templatr bootstrap --with`."
+            )
             result.report = report
             return result
         }
@@ -718,11 +737,18 @@ public struct BootstrapOptions: Sendable {
     /// Whether to set a secret that is missing from GitHub. Called before its
     /// value is read.
     public var setSecret: @Sendable (Secret) -> Bool
+    /// Components to use whether or not they are detected, as `--with` names
+    /// them. They are recorded with the others.
+    public var components: [String]
 
-    public init(answers: [String: [String: String]], links: [Link], setSecret: @escaping @Sendable (Secret) -> Bool) {
+    public init(
+        answers: [String: [String: String]], links: [Link], setSecret: @escaping @Sendable (Secret) -> Bool,
+        components: [String] = []
+    ) {
         self.answers = answers
         self.links = links
         self.setSecret = setSecret
+        self.components = components
     }
 }
 
