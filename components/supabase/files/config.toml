@@ -1,0 +1,18 @@
+# The Supabase CLI's settings of the local stack, which `supabase start` and
+# `supabase db start` run. The CLI uses its defaults for each setting that is
+# not here: see https://supabase.com/docs/guides/local-development/cli/config.
+# Settings of the Supabase project itself, such as Auth providers, are changed
+# in Supabase's dashboard.
+
+# The local stack's name, which its Docker containers are named with.
+project_id = "@PROJECT_ID@"
+
+[db]
+port = 54322
+# Keep it the same as the Supabase project's, and as pg_version in
+# .templatr.toml.
+major_version = @PG_VERSION@
+
+# `supabase db push` applies the SQL in migrations/ before each deploy.
+[db.migrations]
+enabled = true

@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `templatr check` reports the workflow keys, Makefile and Fastfile variables and `.gitignore` patterns that a project's copies of scaffold files are missing, and `templatr bootstrap` adds them with the project's values, but to a file that a component's new `keep` in `.templatr.toml` lists.
 - `validate-components` checks that each scaffold YAML file parses.
+- `templatr bootstrap --with <components>` uses and records the named components whether or not they are detected, to set up a new project in a repository that has only a README.
 - `templatr check` reports, under "Templates behind their release" and in the JSON's `behindReleases`, each component whose recorded release or downloaded and copied files are behind the release its alias points at, at any level.
 - `templatr bootstrap` records in `.templatr.toml` the full release that each component's tag points at, such as `release = "v1.1.0"`.
 
