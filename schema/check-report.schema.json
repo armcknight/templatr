@@ -7,7 +7,7 @@
   "additionalProperties": false,
   "required": [
     "version", "components", "newComponents", "unknownComponents", "missingInputs", "failedSteps", "blockedSteps",
-    "humanSteps", "missingSecrets", "expiries", "certificateExpiries", "oldTags", "brokenLinks", "errors"
+    "humanSteps", "missingSecrets", "expiries", "certificateExpiries", "oldTags", "behindReleases", "brokenLinks", "errors"
   ],
   "properties": {
     "version": { "const": 1 },
@@ -168,6 +168,27 @@
           "component": { "type": "string" },
           "tag": { "type": "string" },
           "newest": { "type": "string" }
+        }
+      }
+    },
+    "behindReleases": {
+      "description": "Components whose templates are behind the release their alias points at, at any level: the release that .templatr.toml records is older, or a file that the project downloaded or copied at the alias differs from the file there. `make templates-update && templatr bootstrap` updates them.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["component", "tag", "files"],
+        "properties": {
+          "component": { "type": "string" },
+          "tag": { "type": "string", "description": "The alias the component is pinned to, such as v1." },
+          "recorded": { "type": "string", "description": "The release that .templatr.toml records, such as v1.0.0, or the alias's first release when it records none." },
+          "current": { "type": "string", "description": "The release the alias points at, such as v1.1.0. Absent when the templatr checkout has no such tag or no release at it; then problem says so." },
+          "files": {
+            "description": "The downloaded and copied files, by path in the project, such as .templatr/make/apple-app.mk, whose contents differ from the files at the alias.",
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "problem": { "type": "string", "description": "Why the component's files could not be compared, such as the checkout having no such tag." }
         }
       }
     },

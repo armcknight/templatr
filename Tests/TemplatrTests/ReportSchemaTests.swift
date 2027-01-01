@@ -26,6 +26,10 @@ import Testing
             component: "demo", id: "signing", name: "Apple Distribution", expires: date, text: "Renew it.", twoFactor: true
         )]
         report.oldTags = [OldTag(component: "demo", tag: "v1", newest: "v2")]
+        report.behindReleases = [BehindRelease(
+            component: "demo", tag: "v1", recorded: "v1.0.0", current: "v1.1.0",
+            files: [".templatr/make/demo.mk"], problem: "No release is at v1."
+        )]
         report.brokenLinks = [BrokenLink(file: "README.md", link: "gone.md")]
         report.errors = ["gh failed"]
         return report
