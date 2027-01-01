@@ -163,6 +163,16 @@ human = { text = "In https://supabase.com/dashboard/account/tokens (with two-fac
 rotateEvery = "1y"
 when = { input = "migration_style", equals = "cli" }
 
+# A new database in the cli style, such as one that `templatr bootstrap --with
+# supabase` sets up in a repository with only a README, has no Supabase CLI
+# project yet: the fix writes config.toml and an empty migrations/. The fluent
+# style needs neither, and a project that has them passes the check.
+[[steps]]
+id = "cli-project"
+description = "In the cli style, supabase/ has the Supabase CLI's config.toml and migrations/. The fluent style needs nothing here."
+check = "[ {{inputs.migration_style}} != cli ] || { [ -e config.toml ] && [ -d migrations ]; }"
+fix = "{{templates}}/components/supabase/bin/new-supabase-config {{inputs.project_name}} {{inputs.pg_version}}"
+
 # The step runs in supabase/, where the scaffold's Brewfile lists these tools;
 # `make local-db tools` installs the same file.
 [[steps]]
@@ -236,6 +246,12 @@ kind = "script"
 path = "components/supabase/bin/check-supabase-project"
 version = "v1"
 description = "Checks that the Supabase CLI can see the project."
+
+[[shared]]
+kind = "script"
+path = "components/supabase/bin/new-supabase-config"
+version = "v1"
+description = "Writes a new database's Supabase CLI project in the cli style: config.toml and an empty migrations/."
 
 [[shared]]
 kind = "script"

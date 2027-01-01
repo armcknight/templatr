@@ -421,7 +421,7 @@ import Testing
         let result = try await bootstrapper(tags: []).bootstrap(
             repository: empty.root, options: BootstrapOptions(answers: [:], links: [], setSecret: setEverySecret)
         )
-        #expect(result.report.errors == ["No component matches this repository."])
+        #expect(result.report.errors == ["No component matches this repository. For a new project, name its components with `templatr bootstrap --with`."])
         #expect(empty.snapshot().isEmpty)
     }
 }

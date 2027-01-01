@@ -1,0 +1,94 @@
+#!/bin/sh
+# Usage: new-vapor-package <product> <swift_version> <health_check_path>
+#
+# Writes a new server's Swift package in the current directory, which is
+# server/: Package.swift, with the executable product <product> and Vapor; the
+# App target in Sources/App, with the health check at <health_check_path>,
+# which answers with the GIT_SHA the image was built from; and a test of it in
+# Tests/AppTests. The package's tools version is <swift_version>'s major and
+# minor version, such as 6.0.
+#
+# It changes no file that exists, and writes nothing when Package.swift
+# exists. The files come from the templates in ../package/, where each @NAME@
+# placeholder is replaced with its value.
+#
+# It then runs `swift package resolve`, which writes Package.resolved, which
+# the Dockerfile copies. When that fails, such as without the network, the
+# package is kept, and the owner runs it later.
+
+templates="$(cd "$(dirname "$0")/../package" && pwd)" || exit 1
+
+if [ "$#" -ne 3 ]; then
+  echo "Usage: new-vapor-package <product> <swift_version> <health_check_path>" >&2
+  exit 2
+fi
+
+product="$1"
+swift_version="$2"
+health_check_path="$3"
+
+if [ -e Package.swift ]; then
+  echo "Package.swift exists." >&2
+  exit 1
+fi
+
+case "$product" in
+  '' | *[!A-Za-z0-9_.-]*)
+    echo "The product, $product, is not a name of letters, digits, '.', '_' and '-'." >&2
+    exit 2
+    ;;
+esac
+
+tools_version="$(printf '%s' "$swift_version" | sed -En 's/^([0-9]+)\.([0-9]+).*$/\1.\2/p')"
+if [ -z "$tools_version" ]; then
+  echo "The Swift version, $swift_version, is not a version such as 6.0." >&2
+  exit 2
+fi
+
+case "$health_check_path" in
+  /*) ;;
+  *)
+    echo "The health check's path, $health_check_path, does not start with /." >&2
+    exit 2
+    ;;
+esac
+
+# A Swift string literal.
+quote() {
+  printf '"%s"' "$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g')"
+}
+
+# Writes the template $1 to the same path here, with each @NAME@ in it
+# replaced with the value of the environment variable NAME, unless the file
+# exists.
+render() {
+  [ -e "$1" ] && return 0
+  mkdir -p "$(dirname "$1")"
+  awk '
+    {
+      line = $0
+      out = ""
+      while (match(line, /@[A-Z_]+@/)) {
+        key = substr(line, RSTART + 1, RLENGTH - 2)
+        out = out substr(line, 1, RSTART - 1) ENVIRON[key]
+        line = substr(line, RSTART + RLENGTH)
+      }
+      print out line
+    }
+  ' "$templates/$1" > "$1"
+}
+
+export TOOLS_VERSION="$tools_version"
+PRODUCT="$(quote "$product")"
+HEALTH_PATH="$(quote "$health_check_path")"
+export PRODUCT HEALTH_PATH
+
+for file in Package.swift Sources/App/entrypoint.swift Sources/App/configure.swift Sources/App/routes.swift \
+  Tests/AppTests/AppTests.swift; do
+  render "$file" || exit 1
+done
+
+if ! swift package resolve >&2; then
+  echo "swift package resolve failed, so there is no Package.resolved yet, which the Dockerfile copies. Run it in server/ later." >&2
+fi
+exit 0

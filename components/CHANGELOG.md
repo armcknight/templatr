@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- vapor-fly: the `swift-package` step writes a new server's Swift package, a Vapor app with the health check and its test, in `server/`.
+- supabase: the `cli-project` step writes a new database's `supabase/config.toml` and an empty `supabase/migrations/` in the cli style.
+
 ### Fixed
 
 - supabase: in the fluent style, `supabase-db-migrate` (`make local-db migrate`, and `init` and `reset`, which run it) gives the server's `migrate` command `DATABASE_URL` as `SUPABASE_LOCAL_DATABASE_URL`, as `supabase-db-status` does, so that it no longer migrates the remote database whose connection string direnv exports. The supabase `CLAUDE.md` says so.

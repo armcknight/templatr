@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `templatr bootstrap --with <components>` uses and records the named components whether or not they are detected, to set up a new project in a repository that has only a README.
+
 ## [2.3.0] 2026-12-15
 
 ### Added
