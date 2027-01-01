@@ -1,4 +1,5 @@
 import Foundation
+import Yams
 
 /// Checks every component in a checkout of this repository: each manifest
 /// decodes, and what the format alone cannot say holds.
@@ -197,6 +198,15 @@ public struct Validator: Sendable {
         var sources: [(label: String, text: String)] = []
         for file in textFiles(under: scaffold) {
             sources.append((relative(file.url), file.text))
+            // templatr reads a project's copy of a scaffold YAML file, and the
+            // scaffold's, to find the keys the project is missing.
+            if ["yml", "yaml"].contains(file.url.pathExtension) {
+                do {
+                    _ = try Yams.compose(yaml: file.text)
+                } catch {
+                    problems.append("\(relative(file.url)): is not YAML that templatr can read: \(error)")
+                }
+            }
         }
         for step in manifest.steps {
             sources.append(("\(`where`): step \(step.id) check", step.check))

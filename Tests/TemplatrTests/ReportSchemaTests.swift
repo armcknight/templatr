@@ -27,6 +27,9 @@ import Testing
         )]
         report.oldTags = [OldTag(component: "demo", tag: "v1", newest: "v2")]
         report.brokenLinks = [BrokenLink(file: "README.md", link: "gone.md")]
+        report.missingScaffoldValues = [MissingScaffoldValue(
+            component: "demo", file: "server/component.mk", kind: "variable", name: "DEMO_DIR", text: "DEMO_DIR = server", kept: false
+        )]
         report.errors = ["gh failed"]
         return report
     }

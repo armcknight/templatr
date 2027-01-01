@@ -19,7 +19,7 @@ let package = Package(
     targets: [
         .target(
             name: "ComponentManifest",
-            dependencies: [.product(name: "TOMLKit", package: "TOMLKit")]
+            dependencies: [.product(name: "TOMLKit", package: "TOMLKit"), .product(name: "Yams", package: "Yams")]
         ),
         .target(
             name: "Templatr",

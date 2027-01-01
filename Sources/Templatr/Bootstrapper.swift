@@ -82,7 +82,10 @@ public struct Bootstrapper: Sendable {
                     missing.append(input)
                 }
             }
-            return ResolvedComponent(component: component, tag: tag, values: values, inferred: inferred, missing: missing)
+            return ResolvedComponent(
+                component: component, tag: tag, values: values, inferred: inferred, missing: missing,
+                keep: Set(entry?.keep ?? [])
+            )
         }
         return resolution
     }
@@ -126,7 +129,7 @@ public struct Bootstrapper: Sendable {
 
         func writeRecord() throws {
             let record = Record(components: Dictionary(components.map {
-                ($0.component.name, Record.Entry(tag: $0.tag, inputs: $0.values))
+                ($0.component.name, Record.Entry(tag: $0.tag, inputs: $0.values, keep: $0.keep.sorted()))
             }) { first, _ in first })
             try write(record.toml(), to: Record.fileName, in: repository, result: &result)
         }
@@ -140,6 +143,12 @@ public struct Bootstrapper: Sendable {
         }
         for resolved in components {
             try copyScaffold(resolved, to: repository, skipping: Set(conflicts.keys), result: &result, report: &report)
+        }
+        for resolved in components {
+            try scaffoldValues(
+                of: resolved, in: repository, skipping: Set(conflicts.keys).union(result.copiedFiles), fixing: true,
+                result: &result, report: &report
+            )
         }
         for index in components.indices {
             // A step runs in the component's directory, which the scaffold
@@ -194,8 +203,9 @@ public struct Bootstrapper: Sendable {
         return result
     }
 
-    /// What `repository` still needs, without changing anything: the steps'
-    /// checks, missing secrets by name, secrets due for a new value,
+    /// What `repository` still needs, without changing anything: the values
+    /// that its copies of scaffold files are missing, the steps' checks,
+    /// missing secrets by name, secrets due for a new value,
     /// certificates near their expiry, components behind the newest alias, and
     /// README links that no longer resolve. `answers` win over the recorded
     /// and inferred input values for this run only, as the `--private` flag.
@@ -209,6 +219,10 @@ public struct Bootstrapper: Sendable {
             return report
         }
         var ignored = BootstrapResult()
+        let conflicts = Set(scaffoldConflicts(resolution.components).keys)
+        for resolved in resolution.components {
+            try scaffoldValues(of: resolved, in: repository, skipping: conflicts, fixing: false, result: &ignored, report: &report)
+        }
         for resolved in resolution.components {
             let environment = localSecrets(of: resolved)
             for step in resolved.steps {
@@ -296,6 +310,66 @@ public struct Bootstrapper: Sendable {
                 try manager.setAttributes([.posixPermissions: permissions], ofItemAtPath: target.path)
             }
             result.copiedFiles.append(path)
+        }
+    }
+
+    /// Compares each of the component's scaffold files that the project has,
+    /// but those in `skipping`, with the scaffold rendered with its inputs, and
+    /// reports the values that the project's copy is missing. When `fixing`,
+    /// it adds them, but to a file that the record's `keep` lists. A value
+    /// whose lines need a missing input is a blocked step.
+    private func scaffoldValues(
+        of resolved: ResolvedComponent, in repository: URL, skipping: Set<String>, fixing: Bool,
+        result: inout BootstrapResult, report: inout Report
+    ) throws {
+        let name = resolved.component.name
+        let scaffold = resolved.component.scaffold
+        let values = PlaceholderValues(inputs: resolved.values, templates: templates.root, tag: resolved.tag)
+        for path in Validator.scaffoldPaths(in: scaffold) where !skipping.contains(path) {
+            guard let kind = ScaffoldFileKind(path: path) else { continue }
+            let target = repository.appending(path: path)
+            guard let project = try? String(contentsOf: target, encoding: .utf8),
+                  let source = try? String(contentsOf: scaffold.appending(path: path), encoding: .utf8)
+            else { continue }
+            let comparison = ScaffoldComparison(kind: kind, scaffold: values.render(source, quoted: false).text)
+            let gaps: [ScaffoldGap]
+            do {
+                gaps = try comparison.gaps(in: project)
+            } catch {
+                report.errors.append("Could not compare \(path) with \(name)'s scaffold: \(error)")
+                continue
+            }
+            let kept = resolved.keep.contains(path)
+            var text = project
+            for gap in gaps {
+                // The scaffold's text is rendered: what is left is a
+                // placeholder whose input has no value.
+                let unfilled = values.render(gap.lines.joined(separator: "\n"), quoted: false).missing
+                guard unfilled.isEmpty else {
+                    report.blockedSteps.append(BlockedStep(
+                        component: name, id: "scaffold:\(path):\(gap.name)",
+                        description: "Add \(gap.name) to \(path) from the scaffold.",
+                        missingInputs: Array(Set(unfilled.map { $0.replacingOccurrences(of: "inputs.", with: "") })).sorted()
+                    ))
+                    continue
+                }
+                if fixing && !kept {
+                    do {
+                        text = try comparison.adding(gap, to: text)
+                        result.addedValues.append("\(path): \(gap.name)")
+                        continue
+                    } catch {
+                        report.errors.append("Could not add \(gap.name) to \(path): \(error)")
+                    }
+                }
+                report.missingScaffoldValues.append(MissingScaffoldValue(
+                    component: name, file: path, kind: gap.kind, name: gap.name, text: gap.text, kept: kept
+                ))
+            }
+            if text != project {
+                // Written in place, so that the file keeps its permissions.
+                try Data(text.utf8).write(to: target)
+            }
         }
     }
 
@@ -613,6 +687,9 @@ public struct ResolvedComponent: Sendable {
     public var inferred: [String: String]
     /// Inputs with no value, to ask for.
     public var missing: [Input]
+    /// The scaffold files that the record's `keep` lists, which the project
+    /// keeps as they are.
+    public var keep: Set<String> = []
 
     /// The component's steps whose `when` holds for its inputs.
     public var steps: [Step] {
@@ -651,6 +728,9 @@ public struct BootstrapResult: Sendable {
     /// Files written or updated: the record, README.md, CLAUDE.md and the
     /// components' CLAUDE.md copies.
     public var changedFiles: [String] = []
+    /// Values added to the project's copies of scaffold files, as
+    /// `<file>: <name>`, such as `apple/component.mk: APPLE_APP_LOG_DIR`.
+    public var addedValues: [String] = []
     /// Steps whose fix made their check pass, as `<component>/<id>`.
     public var fixedSteps: [String] = []
     /// The lines that fixed steps' fixes wrote to the file in TEMPLATR_NOTES

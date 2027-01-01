@@ -26,7 +26,7 @@ This repository holds no secrets: only their names and where to get them.
 
 ```
 components/<name>/component.toml   the manifest
-components/<name>/scaffold/        files copied one time into a project, at the paths they have there
+components/<name>/scaffold/        files copied into a project, at the paths they have there, and kept in step
 components/<name>/CLAUDE.md        conventions for agents, included by projects
 components/<name>/bin/             scripts the manifest's steps run
 components/apple-app/match-certificates/  the Swift package that bin/list-match-certificates builds and runs
@@ -374,12 +374,23 @@ swift run templatr check ~/Code/babysittr
    ```toml
    [components.apple-app]
    tag = "v1"
+   keep = ["apple/fastlane/Fastfile"]
 
    [components.apple-app.inputs]
    bundle_id = "io.mcknight.babysittr"
    ```
 
+   `keep` is optional: the component's scaffold files that the project keeps as they are, which the next step only reports.
+
 3. **Scaffold.** It copies each scaffold file that the project does not have yet, with its placeholders filled in. It never overwrites a file. A path that two components' scaffolds have is an error, and neither file is copied.
+
+   A file that the project has already gets the values that a later release added to the scaffold. Its placeholders have the project's values, and the project may have changed them, so it is compared with the scaffold, rendered with the project's inputs, by its structure, not its text:
+
+   * a workflow in `.github/workflows/`, by its YAML keys: a key that the scaffold has and the project's file does not, such as `jobs.ci.with.ui-screenshots-scheme`, is added with the comment directly above it, after the last key of its mapping. A key that the project gave another value, or whose value is not a mapping where the scaffold's is, is the project's; so is a key that only the project has. The file must read as it did, with only the key added, or it is not changed and the key is reported.
+   * a `component.mk` or a Fastfile, by the variables it assigns, `NAME = …` (or `:=`, `?=`, `!=`; `+=` appends, and is not compared) or `ENV["NAME"] ||= …`: a variable that the project's file does not assign is added with the comment directly above it, after the variable that comes before it in the scaffold, or else after the file's last assignment.
+   * a `.gitignore`, by its patterns: a missing one is added at the end, with the comment above its group when the project's file does not have it.
+
+   It prints an "Added" line for each value. A component's `keep` in the record lists the files that it only reports. A value whose lines need a missing input waits, as a step does. The README's and CLAUDE.md's marked sections are step 6's, and the scaffold's other files are the project's once they are copied.
 4. **Steps.** It runs each step's `check`, and its `fix` command when the check fails, then the check again. A failing step whose fix is `human` is reported with its text, whether it needs two-factor, and links to the manifest and the guide. A step that is done one time for each app (`scope = "app"`) runs one time.
 5. **Secrets.** It reads the repository's secret names with `gh secret list`. For each missing one, after it asks, it reads the value from its `source` and gives it to `gh secret set` on standard input. A `generate:` secret is made on this Mac and stored first in the Keychain item `templatr.<name>`, such as `templatr.match-deploy-key`, with an SSH key's public half in `templatr.<name>.pub`. A `local` secret is only looked for in the Keychain, and never set in GitHub. Values never go to a log, the output or a file.
 6. **README and CLAUDE.md.** It writes the root README's "How this project is built" section between its markers, adding them at the end when the README does not have them, and each component's blurb between its own markers, adding them above that section; it changes nothing outside them. It copies each component's `CLAUDE.md` to `.templatr/<name>/CLAUDE.md` and imports those copies in the project's `CLAUDE.md`, between `<!-- templatr:begin components -->` and `<!-- templatr:end -->`.
@@ -390,7 +401,7 @@ Options: `--yes` accepts the inputs found and sets missing secrets without askin
 
 ### `templatr check [<repository>] [--json] [--private]`
 
-The checks only; it changes nothing. It reports the steps whose checks fail, the human steps, the inputs and the secrets that are missing (by name), secrets due for a new value within 30 days of their `rotateEvery`, certificates and profiles that expire within 30 days, from the manifests' `certificates`, components pinned to an older major version than the newest alias (`v1` when `v2` exists, but not when only `v1.0.1` does), and links in the README that no longer resolve. `--offline` skips the web links. `--private` and `--no-private` are as for `bootstrap`, for this run only: `check` records nothing.
+The checks only; it changes nothing. It reports the values that the project's copies of scaffold files are missing, as [bootstrap's scaffold step](#templatr-bootstrap-repository) finds them, the steps whose checks fail, the human steps, the inputs and the secrets that are missing (by name), secrets due for a new value within 30 days of their `rotateEvery`, certificates and profiles that expire within 30 days, from the manifests' `certificates`, components pinned to an older major version than the newest alias (`v1` when `v2` exists, but not when only `v1.0.1` does), and links in the README that no longer resolve. `--offline` skips the web links. `--private` and `--no-private` are as for `bootstrap`, for this run only: `check` records nothing.
 
 With `--json`, it prints the report in the format of [schema/check-report.schema.json](schema/check-report.schema.json), which superlinear reads. Its `version` changes only when a change would break a reader.
 
@@ -432,7 +443,7 @@ It also looks for `MATCH_PASSWORD` and `MATCH_DEPLOY_KEY` in the Keychain, and s
 * `Templatr`, a library on the `ComponentManifest` types: `Bootstrapper`'s `resolve`, `bootstrap` and `check` do what [Setting up a project](#setting-up-a-project) says, and return a `Report`, the same values that `check --json` prints. Only the `linear-workspace` component's steps use Linear, with a key from the environment: superlinear turns the report into issues. The programs it runs, the Keychain, 1Password and GitHub are behind the protocols in `Services`, which the tests replace. `ProcessRunner(environment:)` adds environment variables to the commands it runs, such as a Linear API key for the steps. Its tests run each component's `detect` and `infer` rules with `resolve`, against fixtures taken from the projects the component comes from; set `MTG_REPOSITORY` to a checkout of mtg to also test `vapor-fly` against it, and `SWIFT_CLI_REPOSITORIES` to checkouts of tools, separated by colons, to test `swift-cli` against them.
 * `templatr`, a command: a thin layer on the library, which asks the questions.
 
-The package builds on macOS and Linux. [TOMLKit](https://github.com/LebJe/TOMLKit) parses the TOML, [Yams](https://github.com/jpsim/Yams) the YAML of the `yaml` infer rules, and [swift-tagged](https://github.com/pointfreeco/swift-tagged) gives values that are strings but not the same thing, such as a key ID and its issuer ID, types of their own.
+The package builds on macOS and Linux. [TOMLKit](https://github.com/LebJe/TOMLKit) parses the TOML, [Yams](https://github.com/jpsim/Yams) the YAML of the `yaml` infer rules and of the scaffolds' workflows, and [swift-tagged](https://github.com/pointfreeco/swift-tagged) gives values that are strings but not the same thing, such as a key ID and its issuer ID, types of their own.
 
 superlinear uses the library at a templates release. The alias `v1` is not a three-part version, so a `Package.swift` pins it as a revision:
 
@@ -452,6 +463,7 @@ For each `components/<name>/component.toml`:
 * a component with a `directory` has `scaffold/<directory>/README.md`, without the generated section's markers, and its other scaffold files are under `scaffold/<directory>/` or are workflows named `.github/workflows/<name>-*`; a component with neither has only such workflows;
 * the base component has `scaffold/README.md`, with the generated section's markers, one time each and in order;
 * there is at most one base component, no two components have the same `directory`, no two scaffolds have a file at the same path, and no scaffold has a file in another component's directory;
+* each YAML file in a scaffold parses;
 * each `{{placeholder}}` in the scaffold, the steps, the certificates' `list` commands, the secrets' sources, the human texts and the blurb names a declared input, with or without `.compact`, `templates` or `templates.tag`;
 * each regular expression compiles, and each `regex` infer rule has a capture group;
 * a `detect` or `infer` rule has `root = true` only in a component with a `directory`;

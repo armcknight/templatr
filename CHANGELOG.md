@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `templatr check` reports the workflow keys, Makefile and Fastfile variables and `.gitignore` patterns that a project's copies of scaffold files are missing, and `templatr bootstrap` adds them with the project's values, but to a file that a component's new `keep` in `.templatr.toml` lists.
+- `validate-components` checks that each scaffold YAML file parses.
+
 ## [2.3.0] 2026-12-15
 
 ### Added
