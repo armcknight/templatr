@@ -236,6 +236,11 @@ struct ValidatorTests {
         expectProblem("components/demo/scaffold/.github/workflows/ci.yml: must be under server/")
     }
 
+    @Test func aScaffoldYAMLFileParses() throws {
+        try repository.write("components/demo/scaffold/.github/workflows/demo-deploy.yml", "jobs:\n  deploy: [unclosed\n")
+        expectProblem("components/demo/scaffold/.github/workflows/demo-deploy.yml: is not YAML that templatr can read")
+    }
+
     @Test func aBaseComponent() throws {
         try repository.addBase()
         #expect(repository.problems() == [])

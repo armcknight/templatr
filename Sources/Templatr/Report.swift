@@ -41,6 +41,11 @@ public struct Report: Codable, Equatable, Sendable {
     public var behindReleases: [BehindRelease] = []
     /// Links in README.md that no longer resolve.
     public var brokenLinks: [BrokenLink] = []
+    /// Values that a component's scaffold file has and the project's copy of
+    /// it does not, such as a workflow input or a Makefile variable that a
+    /// later release added. `bootstrap` adds them, but to a file the record
+    /// keeps.
+    public var missingScaffoldValues: [MissingScaffoldValue] = []
     /// What could not be checked, such as `gh` failing to list the secrets.
     public var errors: [String] = []
 
@@ -51,6 +56,7 @@ public struct Report: Codable, Equatable, Sendable {
         newComponents.isEmpty && unknownComponents.isEmpty && missingInputs.isEmpty && failedSteps.isEmpty
             && blockedSteps.isEmpty && humanSteps.isEmpty && missingSecrets.isEmpty && expiries.isEmpty
             && certificateExpiries.isEmpty && oldTags.isEmpty && behindReleases.isEmpty && brokenLinks.isEmpty
+            && missingScaffoldValues.isEmpty
             && errors.isEmpty
     }
 
@@ -183,4 +189,21 @@ public struct BehindRelease: Codable, Equatable, Sendable {
 public struct BrokenLink: Codable, Equatable, Sendable {
     public var file: String
     public var link: String
+}
+
+public struct MissingScaffoldValue: Codable, Equatable, Sendable {
+    public var component: String
+    /// The file's path in the project, such as `apple/component.mk`.
+    public var file: String
+    /// `key` for a YAML key, `variable` for a Makefile or Fastfile variable,
+    /// and `pattern` for a `.gitignore` pattern.
+    public var kind: String
+    /// The key's path, such as `jobs.ci.with.ui-screenshots-scheme`, the
+    /// variable's name, or the pattern.
+    public var name: String
+    /// The lines that the scaffold has for it, with the project's inputs.
+    public var text: String
+    /// Whether the record's `keep` lists the file, so that `bootstrap` does
+    /// not add it.
+    public var kept: Bool
 }

@@ -239,6 +239,7 @@ struct TemplatrCommand: AsyncParsableCommand {
 
         for path in result.copiedFiles { print("Copied \(path)") }
         for path in result.changedFiles { print("Wrote \(path)") }
+        for value in result.addedValues { print("Added \(value)") }
         for step in result.fixedSteps {
             print("Fixed \(step)")
             for note in result.fixNotes[step] ?? [] { print("  \(note)") }
@@ -293,6 +294,9 @@ struct TemplatrCommand: AsyncParsableCommand {
             return text
         })
         section("Broken links:", report.brokenLinks.map { "\($0.file): \($0.link)" })
+        section("Scaffold values a project is missing:", report.missingScaffoldValues.map {
+            "\($0.file): \($0.name)" + ($0.kept ? " (the file is kept, so bootstrap does not add it)" : "")
+        })
         section("Errors:", report.errors)
         if report.isClean {
             lines += ["", "Nothing is left to do."]

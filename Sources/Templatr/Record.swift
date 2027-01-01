@@ -13,6 +13,9 @@ import TOMLKit
 /// [components.apple-app.inputs]
 /// bundle_id = "io.mcknight.babysittr"
 /// ```
+///
+/// A component's `keep`, such as `keep = ["apple/fastlane/Fastfile"]` after its
+/// `tag`, lists the scaffold files that the project keeps as they are.
 public struct Record: Equatable, Sendable {
     public static let fileName = ".templatr.toml"
 
@@ -26,11 +29,16 @@ public struct Record: Equatable, Sendable {
         /// alias's first release.
         public var release: String?
         public var inputs: [String: String]
+        /// The component's scaffold files, by their paths in the project, that
+        /// the project keeps as they are: the values the scaffold has and they
+        /// do not are only reported, never added.
+        public var keep: [String]
 
-        public init(tag: String, release: String? = nil, inputs: [String: String]) {
+        public init(tag: String, release: String? = nil, inputs: [String: String], keep: [String] = []) {
             self.tag = tag
             self.release = release
             self.inputs = inputs
+            self.keep = keep
         }
 
         public init(from decoder: Decoder) throws {
@@ -38,6 +46,7 @@ public struct Record: Equatable, Sendable {
             tag = try container.decode(String.self, forKey: .tag)
             release = try container.decodeIfPresent(String.self, forKey: .release)
             inputs = try container.decodeIfPresent([String: String].self, forKey: .inputs) ?? [:]
+            keep = try container.decodeIfPresent([String].self, forKey: .keep) ?? []
         }
     }
 
@@ -75,6 +84,9 @@ public struct Record: Equatable, Sendable {
             lines += ["", "[components.\(Self.key(name))]", "tag = \(Self.string(entry.tag))"]
             if let release = entry.release {
                 lines.append("release = \(Self.string(release))")
+            }
+            if !entry.keep.isEmpty {
+                lines.append("keep = [\(entry.keep.map(Self.string).joined(separator: ", "))]")
             }
             if !entry.inputs.isEmpty {
                 lines += ["", "[components.\(Self.key(name)).inputs]"]

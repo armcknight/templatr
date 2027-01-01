@@ -7,7 +7,8 @@
   "additionalProperties": false,
   "required": [
     "version", "components", "newComponents", "unknownComponents", "missingInputs", "failedSteps", "blockedSteps",
-    "humanSteps", "missingSecrets", "expiries", "certificateExpiries", "oldTags", "behindReleases", "brokenLinks", "errors"
+    "humanSteps", "missingSecrets", "expiries", "certificateExpiries", "oldTags", "behindReleases", "brokenLinks",
+    "missingScaffoldValues", "errors"
   ],
   "properties": {
     "version": { "const": 1 },
@@ -202,6 +203,23 @@
         "properties": {
           "file": { "type": "string" },
           "link": { "type": "string" }
+        }
+      }
+    },
+    "missingScaffoldValues": {
+      "description": "Values that a component's scaffold file has and the project's copy of it does not, such as a workflow input or a Makefile variable that a later release added. bootstrap adds them, but to a file that .templatr.toml keeps.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["component", "file", "kind", "name", "text", "kept"],
+        "properties": {
+          "component": { "type": "string" },
+          "file": { "type": "string", "description": "The file's path in the project, such as apple/component.mk." },
+          "kind": { "enum": ["key", "variable", "pattern"], "description": "A YAML key, a Makefile or Fastfile variable, or a .gitignore pattern." },
+          "name": { "type": "string", "description": "The key's path, such as jobs.ci.with.ui-screenshots-scheme, the variable's name, or the pattern." },
+          "text": { "type": "string", "description": "The lines that the scaffold has for it, with the project's inputs." },
+          "kept": { "type": "boolean", "description": "Whether the component's keep in .templatr.toml lists the file, so that bootstrap does not add it." }
         }
       }
     },

@@ -31,6 +31,9 @@ import Testing
             files: [".templatr/make/demo.mk"], problem: "No release is at v1."
         )]
         report.brokenLinks = [BrokenLink(file: "README.md", link: "gone.md")]
+        report.missingScaffoldValues = [MissingScaffoldValue(
+            component: "demo", file: "server/component.mk", kind: "variable", name: "DEMO_DIR", text: "DEMO_DIR = server", kept: false
+        )]
         report.errors = ["gh failed"]
         return report
     }
